@@ -107,6 +107,16 @@ Fedora 的 NetworkManager 默认会接管新出现的以太网口，并按 DHCP 
 `192.168.7.1/255.255.255.0`、网关留空，然后 `ping 192.168.7.2`。
 不要把 `192.168.7.1` 也加到平板上——两端同地址会互相抢 ARP。
 
+Windows 上要注意两件事：设备的 product 字符串（`liuqin rescue shell`）不等于
+网卡名，网卡默认叫“以太网”/`Ethernet N`，而“未识别的网络”只是这个没有
+DHCP/网关的网络的标签。`netsh` 用名字对不上时，换成
+`netsh interface ipv4 show interfaces` 里的索引：
+
+```
+netsh interface ipv4 show interfaces          # 记下 Idx
+netsh interface ipv4 set address name=12 static 192.168.7.1 255.255.255.0
+```
+
 在还没刷入这一版的机器上，可以手工验证/恢复：
 
 ```sh
