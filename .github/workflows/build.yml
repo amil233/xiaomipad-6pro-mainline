@@ -1,7 +1,11 @@
 name: Kernel build
-# Runs on every push/PR so the job can be a required status check; the build
-# itself is skipped unless kernel-affecting paths changed (a skipped job still
-# satisfies branch protection).
+# The Fedora line builds the kernel in amil233/kernel-ark-fedora on the
+# liuqin-fedora branch, with that repository's own workflow.  This repository
+# only downloads the resulting artifact (see fedora-rootfs.yml).
+#
+# Keep the workflow and the job name so the required status check still reports
+# on every push/PR; it now verifies that the source pointer has not drifted back
+# to the mainline tree instead of building anything from source.
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -10,34 +14,22 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kernel:
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           path: project
           persist-credentials: false
-          fetch-depth: 0
-      - id: affected
+      - name: Check the kernel source pointer
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="${{ github.event.pull_request.base.sha }}"
-          else
-            base="${{ github.event.before }}"
-          fi
-          # A rewritten branch may leave the previous commit outside this checkout.
-          # In that case build instead of treating a failed diff as no changes.
-          if [ -z "$base" ] || ! git -C project cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo 'needed=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if git -C project diff --name-only "$base" "${{ github.sha }}" |
-             grep -qE '^(kernel/source\.json|device/configs/|tools/build-liuqin-kernel|\.github/actions/kernel/|\.github/workflows/build\.yml)'; then
-            echo 'needed=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'needed=false' >> "$GITHUB_OUTPUT"
-          fi
-      - uses: ./project/.github/actions/kernel
-        if: steps.affected.outputs.needed == 'true'
-        with:
-          kernel-repository: ${{ github.repository_owner }}/linux-sm8450-liuqin
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          lock = json.load(open('project/kernel/source.json'))
+          repo, branch = lock['repo'], lock['branch']
+          assert repo.endswith('/kernel-ark-fedora.git'), repo
+          assert branch == 'liuqin-fedora', branch
+          print('kernel source:', repo, branch)
+          print('built by kernel-ark-fedora CI; nothing to build here')
+          PY

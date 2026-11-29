@@ -21,11 +21,12 @@ on:
       - 'tools/build-liuqin-fedora-boot.sh'
       - 'tools/verify-tree-runtime.py'
       - 'tools/lib/build-initramfs.sh'
-      - 'initramfs/init'
+      - 'initramfs/**'
       - 'tools/fedora-container.sh'
       - 'tools/lib/rootfs-manifest.sh'
       - 'tools/lib/kernel-artifact.sh'
-      - 'device/configs/liuqin-fedora.config'
+      - 'device/native-bootargs.txt'
+      - 'kernel/source.json'
       - '.github/workflows/fedora-rootfs.yml'
   workflow_dispatch:
 permissions:
@@ -71,7 +72,7 @@ jobs:
             echo "PAT_GET_KERNEL is empty: add it as a repository secret" >&2
             exit 1
           fi
-          repo="${{ github.repository_owner }}/linux-sm8450-liuqin"
+          repo="${{ github.repository_owner }}/kernel-ark-fedora"
           branch=$(python3 -c "import json;print(json.load(open('project/kernel/source.json'))['branch'])")
           run_id=$(gh run list -R "$repo" --workflow liuqin.yml \
             --branch "$branch" --status success --limit 1 \
@@ -241,4 +242,6 @@ jobs:
             project/out/fedora-report.txt
             project/out/rootfs.manifest.gz
             project/out/native-root.hashes.gz
+            project/out/boot/liuqin-firstboot.cpio.gz
+            project/out/boot/native-boot.identity
           retention-days: 7
