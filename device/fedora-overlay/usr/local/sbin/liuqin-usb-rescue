@@ -139,6 +139,15 @@ EOF
 	: >"$state/leases"
 	$BB udhcpd "$state/udhcpd.conf"
 	$BB telnetd -b 192.168.7.2:2323 -l /usr/local/bin/liuqin-shell
+
+	# 监听套接字绑在 192.168.7.2 上并不等于这个地址还在接口上：地址被谁
+	# 拿掉以后 ss 照样列出 192.168.7.2:2323，主机那边却是超时。收尾时把
+	# 地址再确认一次，别把“监听存在”当成“通道可用”。
+	if ! $BB ip addr show usb0 2>/dev/null |
+		$BB grep -q 'inet 192\.168\.7\.2/24'; then
+		warn 'usb0 does not carry 192.168.7.2/24; the listener is unreachable'
+		exit 1
+	fi
 	;;
 stop)
 	stop_listeners
