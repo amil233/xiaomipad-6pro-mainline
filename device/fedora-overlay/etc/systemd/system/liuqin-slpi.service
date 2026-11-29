@@ -7,6 +7,9 @@ Before=liuqin-hexagonrpcd-sdsp.service
 
 [Service]
 Type=oneshot
+# Fedora 把 remoteproc 编成模块；udev 冷插通常会先把它加载好，这里再显式要求
+# 一次，服务就不依赖自动加载的时序。- 前缀：内建时 modprobe 报错也不影响。
+ExecStartPre=-/usr/sbin/modprobe qcom_q6v5_pas
 ExecStart=/usr/local/sbin/liuqin-slpi start
 ExecStop=/usr/local/sbin/liuqin-slpi stop
 RemainAfterExit=yes
