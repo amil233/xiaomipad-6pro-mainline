@@ -192,6 +192,14 @@ check_tree() {
 	[ -x "$tree/usr/lib/systemd/systemd" ] || die 'the tree has no systemd'
 	modules=$(find "$tree/usr/lib/modules/$recorded" -name '*.ko*' -type f | wc -l | tr -d ' ')
 	[ "$modules" -ge 1 ] || die 'the module tree is empty'
+	# Fedora 把这些驱动编成模块，早期用户态（传感器链、显示、音频）在它们加载
+	# 之后才成立。内核配置断言只能说明配置对，这里确认模块真的进了树：
+	# 少一个，失败会推迟到刷机之后才出现。
+	for module in snd-soc-cs35l41-i2c socinfo qcom_q6v5_pas fastrpc zram \
+		panel-novatek-nt36532 ath11k_pci snd-soc-sc8280xp; do
+		find "$tree/usr/lib/modules/$recorded" -name "$module.ko*" -print -quit |
+			grep -q . || die "the module tree lacks $module.ko"
+	done
 	say "tree: $tree"
 	say "release: $recorded; modules: $modules; size: $(du -sm --apparent-size "$tree" | cut -f1) MiB"
 	say "package: $(rpm --root "$tree" -q $pkg_name 2>/dev/null || echo 'not installed')"
