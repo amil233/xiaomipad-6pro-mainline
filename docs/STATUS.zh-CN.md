@@ -1,11 +1,31 @@
-# 状态（2026-11-26，Fedora 分支）
+# 状态（2026-11-29，Fedora 分支）
 
-这条分支做的是把平板从 Ubuntu + GNOME 换成 Fedora 45 KDE Plasma Mobile。**还没在
-真机上启动过**，下面分开写"CI 上已经产出的"和"还没验证的"。
+这条分支做的是把平板从 Ubuntu + GNOME 换成 Fedora 45 KDE Plasma Mobile。根、
+boot.img 和内核包已经在真机上启动过（2026-11-27），传感器链在 11-28 跑通。
+2026-11-29 起内核改由 kernel-ark 的 `liuqin-fedora` 构建，这批要把整机镜像换成
+新内核后再上机，下面分开写已经验证的和还没验证的。
 
 会变的数字（内核版本、镜像哈希）不写死，用命令现场查。
 
+## 2026-11-29：内核换到 kernel-ark
+
+内核仓从设备 fork（`linux-sm8450-liuqin`）换成 kernel-ark 的 `liuqin-fedora`：
+官方 `fedora-7.3` 的快照（7.3.6 + Fedora 补丁），设备内容按
+`liuqin-migration.md` 拆成一条逻辑提交序列。对这条线的影响：
+
+- 设备选项和模块裁剪改由内核仓 `redhat/configs` 的 Fedora 配置层生成，集成仓
+  不再带任何配置碎片；
+- 触控驱动改成内建：它读 `saved_command_line` 选固件，这个符号不导出给模块；
+- 喇叭功放 CS35L41 重新编进内核（Fedora 的 aarch64 配置默认把它关掉），音频
+  这批才有得验；
+- zram 保留，Fedora 的 root 用它做 swap。
+
+平板上次刷的还是切换前的内核（`7.3.0-gb746...`）。这一批要重新出 boot.img 和
+rootfs.simg，刷完按 [`INSTALL.zh-CN.md`](INSTALL.zh-CN.md) 第 4.7 节验。
+
 ## 已经跑通的（都在 CI 上）
+
+下表是切换前那次构建（2026-11-26）的数字；换内核后以 CI 报告里的新数字为准。
 
 | 项 | 现状 |
 |---|---|
@@ -79,19 +99,20 @@ ip link show wlp1s0 | grep ether     # 记下地址，重启，再看一次
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 真机启动 | 未验证 | 一次都没刷过；这是下一步 |
-| 显示 / 触控 | 未验证 | 依赖主线内核 + Mesa，与 Ubuntu 线同一套驱动 |
-| Wi-Fi / 蓝牙 | 未验证 | 地址来自 persist，需要跑 `provision-liuqin-from-persist.sh` |
-| 音频 | 未验证 | 拓扑和 UCM2 的移植还没做，KDE 侧走 PipeWire |
-| 传感器 / 电源键 / 指纹 / 相机 | 未验证 | Ubuntu 线那套设备载荷还没移植成 RPM |
-| 首次设置 | 未验证 | 应当进 plasma-setup 建用户 |
+| kernel-ark 内核 | 未验证 | 切换前的 `7.3.0-gb746...` 在 11-27 启动过；这批换成 7.3.6 后重刷 |
+| 显示 / 触控 | 显示已验证 | 11-27 进到 plasma-setup；触控驱动这批改成内建，要复测 |
+| Wi-Fi / 蓝牙 | Wi-Fi 已验证 | 没跑 provision 就能用；蓝牙地址来自 persist，还未单独验 |
+| 音频 | 未验证 | 拓扑、UCM2、CS35L41 都已齐，这批第一次能真正验 |
+| 传感器 | 已验证（11-28） | 换内核后要复测 |
+| 电源键 / 指纹 / 相机 | 未验证 | 按 [`INSTALL.zh-CN.md`](INSTALL.zh-CN.md) 第 4.7 节逐项看 |
+| 首次设置 | 已验证 | 11-27 进到 plasma-setup 建用户 |
 
 ## 已知问题 / 待办
 
 | 项 | 现状 |
 |---|---|
-| 设备载荷没移植 | 固件和 UCM2 已经打成 `liuqin-device` 装进去了；传感器栈、电源键、指纹还没 |
-| 下一步：传感器栈 | 需要移植三样东西：`hexagonrpcd`（SLPI 上的传感器服务端）、SSC registry 文件（`provision-liuqin-from-persist.sh` 已经能导入，等 `fastrpc` 账户存在时生效）、`iio-sensor-proxy`（Fedora 有包，但 Ubuntu 线替换过一份，要先确认 Fedora 版认不认 `/var/lib/liuqin-sensors/registry` 这套布局）。另外要新增 `fastrpc` 用户和 `/etc/udev/rules.d/80-liuqin-fastrpc.rules` 那套权限 |
+| 设备载荷 | 固件、WLAN 板数据、UCM2 打成 `liuqin-device`；`hexagonrpcd`、`libssc`、打过补丁的 `iio-sensor-proxy` 打成 `liuqin-sensors`。电源键、指纹、相机还没逐项验 |
+| 传感器栈 | 已移植并在 11-28 验证（见上一节）；换内核这批复测，重点看 `liuqin-slpi` 和 `hexagonrpcd` 是否照常起 |
 | SELinux | 先 permissive；策略和标签没打全之前不收紧 |
 | 自动登录 | `etc/plasmalogin.conf` 里有 autologin 相关配置，树里没有人类账户，第一次启动走 plasma-setup，上机时确认 |
 | 自动锁屏后触摸失效 | 开着自动锁屏、长时间无操作后熄屏，再唤醒时系统活着（长按电源能弹出登录框）但触摸没有事件。**关闭自动锁屏后不再触发**，属于体验问题，暂不阻塞；根因未定位（怀疑是挂起/恢复时触摸驱动的恢复顺序，见驱动里 `nvt_ts_resume` 对面板就绪的依赖）。要用时要能输入，先 `sudo systemctl mask sleep.target suspend.target` 或关掉自动锁屏 |

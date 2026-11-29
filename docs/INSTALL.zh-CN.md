@@ -95,7 +95,7 @@ sudo mount -o rw /dev/disk/by-partlabel/persist /mnt && sudo umount /mnt
 2. 平板上下载并安装新的 `kernel-liuqin-*.aarch64.rpm`：
 
    ```sh
-   sudo dnf install ./kernel-liuqin-7.3.0-0.1.g<commit>.aarch64.rpm
+   sudo dnf install ./kernel-liuqin-7.3.6-0.1.g<commit>.aarch64.rpm
    ```
 
    包是本地打的、没有签名，`dnf` 需要用 `--nogpgcheck`。
@@ -113,10 +113,11 @@ rootfs 一起换：
 3. 按第 2 节合并、解开、刷 `boot_a` 和 `userdata`；
 4. 重启后按第 2 节做一次校准导入，再把 `/home` 放回去。
 
-## 4.5 这一批要验证的清单
+## 4.5 设备载荷这批要验证的清单（2026-11-27 已刷）
 
 这一批同时带来了：设备载荷（固件/WLAN/UCM2）、USB telnet 救援、`fastrpc` 账户
 与权限、`hexagonrpcd` + `libssc` + patched `iio-sensor-proxy`、`liuqin-slpi`。
+传感器和救援已经在真机上验证；换内核这批看第 4.7 节。
 
 刷完按顺序：
 
@@ -139,10 +140,11 @@ rootfs 一起换：
 如果 `/dev/fastrpc-sdsp` 不出现，传感器这条链就断在 SLPI 启动那一步，把
 `journalctl -u liuqin-slpi -u liuqin-hexagonrpcd-sdsp -b` 抓下来。
 
-## 4.6 第一次上机要收集的东西
+## 4.6 第一次上机要收集的东西（2026-11-27 已做）
 
-第一次刷 Fedora 是这条线唯一没验证过的环节。刷之前把上一套 Ubuntu 的
-`boot.img` 和 `rootfs.simg` 留在刷机主机上（回滚用）。
+第一次刷 Fedora 已经做过：进到 plasma-setup，`resize2fs` 和 `dnf upgrade`
+都能用，Wi-Fi 不跑 provision 就能连。下面这套还是下次卡住时的收集步骤；
+刷之前把上一套 `boot.img` 和 `rootfs.simg` 留在刷机主机上（回滚用）。
 
 刷完按顺序记录：
 
@@ -154,7 +156,47 @@ rootfs 一起换：
 3. 如果进了桌面：`uname -r`、`getenforce`、`findmnt /`、
    `ls /usr/lib/modules`，以及屏幕有没有花、触控能不能用。
 
-这一轮不追硬件（音频、传感器、指纹都还没移植），只看"能不能到桌面"。
+这一轮不追硬件，只看"能不能到桌面"。
+
+## 4.7 换内核这批（kernel-ark 7.3.6）
+
+这一批只换内核：根、桌面、固件和传感器栈都不变，内核来自 kernel-ark 的
+`liuqin-fedora`，含显卡/显示/音频的移植。刷之前把上一套 `boot.img` 和
+`rootfs.simg` 留在刷机主机上（回滚用）。
+
+刷完先确认内核和模块是这一版：
+
+```sh
+uname -r                       # 与 fedora-report.txt / boot.img 里钉的版本一致
+ls /usr/lib/modules
+lsmod | grep -E 'cs35l41|panel_novatek|ktz8866|sc8280xp'
+getenforce                     # Permissive
+```
+
+音频在这一批第一次能真正验（拓扑、UCM2、CS35L41 都齐了）：
+
+```sh
+aplay -l
+cat /proc/asound/cards
+sudo dmesg | grep -iE 'tplg|q6apm|audioreach|cs35l41'
+
+# 刷机会清掉 rootfs，校准要重新从 persist 导入，再重启
+sudo sh tools/provision-liuqin-from-persist.sh /
+sudo reboot
+
+speaker-test -D hw:0,0 -c 4 -r 48000 -F S24_LE -t sine -l 1
+```
+
+对不上时先看这几条：
+
+- `tplg firmware loading` 报错：卡名和文件名要能拼成
+  `qcom/sm8450/Xiaomi-Pad-6-Pro-tplg.bin`（`card->driver_name` + `card->name`）；
+- 有 tplg 但没声：`dmesg | grep -i cs35l41` 看校准和 DSP 固件；
+- UCM 没匹配：`alsaucm -c sm8450 list`，或直接看
+  `/usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf` 在不在。
+
+其余回归项：`monitor-sensor` 有加速度计、`zramctl` 有 zram0、Wi-Fi 正常、
+触控能点、屏幕没有花。
 
 ## 5. 启动后检查
 

@@ -3,9 +3,13 @@
 一句话：平板上的系统从 Ubuntu 26.04.1 + GNOME 换成 Fedora 45 的 KDE Plasma
 Mobile，根文件系统仍然放在 `userdata` 的 ext4 上，启动方式不变。
 
-这份文档写在这个分支（`liuqin-installer-fedora`）上。Ubuntu 那条线的东西
-（`INSTALL.zh-CN.md`、`BUILD.zh-CN.md`、`STATUS.zh-CN.md` 以及原来的 workflow）
-保持原样，不在这里改。
+> 这份文档记录换发行版时的决策和路线，写于 2026-11-27。到 2026-11-29，下面
+> 的第 1-4 步、传感器栈和刷机都已跑通，当前状态以
+> [`STATUS.zh-CN.md`](STATUS.zh-CN.md) 为准；个别"还没做"的小节已经过时。
+
+这份文档写在这个分支（`liuqin-installer-fedora`）上。仓库里的
+`INSTALL.zh-CN.md`、`BUILD.zh-CN.md`、`STATUS.zh-CN.md` 和 workflow 也都已经
+换成 Fedora 线的；Ubuntu 那条线在 `liuqin-install` 分支，不要拿那边的文档。
 
 ## 为什么要单独开两条分支
 
@@ -71,14 +75,15 @@ Ubuntu 那条线上会把已经能用的文档和流程搅乱，也没法对比�
 - CI 上能验证的（取根、打包、装 RPM、装配、镜像检查）随时跑，一个提交也可以；
 - **上机只在这个批次的内容都进了 CI 产物之后做一次**。
 
-下一批准备一起刷的内容：
+上一批（2026-11-27 已刷）一起刷的内容：
 
 1. 传感器栈（`hexagonrpcd` + 打过补丁的 `iio-sensor-proxy`，见下一节）；
-2. `fastrpc` 账户和 `/dev/fastrpc-*` 的权限规则（已在代码里，等这次 CI 确认）；
-3. USB telnet 救援通道（已在代码里，`liuqin-rescue on`）；
-4. 音频出声的确认（不需要改代码，刷完跑 provision + 重启即可验）。
+2. `fastrpc` 账户和 `/dev/fastrpc-*` 的权限规则；
+3. USB telnet 救援通道（`liuqin-rescue on`）；
+4. 音频出声的确认。
 
-所以现在这版镜像可以先不刷——等传感器栈进了产物，一次刷到位。
+传感器和救援已经在真机上验证；音频这一项要到 kernel-ark 内核这批才有得验
+（CS35L41 在 Fedora 的 aarch64 配置里默认是关的，内核仓已把它补回来）。
 
 ## 传感器栈怎么移植（2026-11-27 定下的路线）
 
@@ -110,14 +115,11 @@ meson/ninja 编，产物打成 `liuqin-sensors` RPM，内容包括：
    合了），要先看 changelog，能省的补丁就别搬；
 2. 六份补丁是针对 3.x 具体版本的上下文，3.9 上可能不干净地应用，需要重新对齐。
 
-## 还没做、但上机前必须做的一件事
+## 准入检查（已完成）
 
-initramfs 的准入检查（`initramfs/init`）是按 Ubuntu + GNOME 写的：它要求
-`/usr/sbin/gdm3`、`/usr/bin/gnome-shell`、电源键、传感器、Wacom 锁等大约 40 个
-文件和一大堆启用关系，缺一个就拒绝挂载这个根。Fedora 树上没有这些，所以
-Fedora 线要加自己的准入分支（判据只留：根标记、systemd、内核模块与
-`kernel.release` 一致、`ID=fedora`）。这是第 3 步剩下的关键一块，做完才能出
-boot.img。
+`initramfs/init` 在这条分支上只服务 Fedora：判据是根标记、systemd、模块与
+`kernel.release` 一致、`/etc/os-release` 里 `ID=fedora`。boot.img 已在 CI 上
+装出，并在 2026-11-27 的第一次刷机里走过一遍。
 
 ## 分五步，每步的"算过"标准
 
@@ -129,7 +131,7 @@ boot.img。
    算过：装完后 `/usr/lib/modules/<版本>/modules.dep` 存在，现有的根目录检查
    （`systemd` 在、标记文件在、`kernel.release` 在）能通过。
 3. **装配成镜像。** 生成 ext4 的 `rootfs.img`、配套 `boot.img`、哈希清单，
-   打成 tgz 分片。
+   打成 7z 分卷。
    算过：`e2fsck` 通过、卷标是 `LIUQIN_ROOT`、`rootfs.img` 里有 `native-root/`
    和内核模块。
 4. **第一次上机。** 刷 `boot_a` 和 `userdata`，进 Plasma Mobile，能建用户。
@@ -154,15 +156,19 @@ boot.img。
   `plasma-setup 6.8.1`、`selinux-policy-targeted 45.23`、`systemd 262` 都在；
   SELinux 配置是 `enforcing`，策略已装好。自带内核是 7.2.11，`/boot` 占 515 MiB。
   这个根能直接放进 8 GiB 的 ext4 镜像。
-- **第 2 步已跑通**：`kernel-liuqin` 包装进树里，756 个模块，树从 6107 MiB 降到
-  5377 MiB（Fedora 自带的内核包和 515 MiB 的 `/boot` 都清掉了）。
-- 第 3 步开始：`tools/build-liuqin-fedora-rootfs.sh` 负责把树整理成能启动的根，
-  现在做三件事——写 `/etc/liuqin-native-root` 标记、清空 `machine-id`、把
-  SELinux 改成 permissive；然后写出 `native-root.hashes`（18 万个文件），
-  boot.img 里的准入清单要用它。打出来的是一个 `kernel-liuqin` 包，版本形如
-  `7.3.0-0.1.g<commit>`（RPM 的 Version/Release 里不能有 `-`，所以拆开写），
-  真正的 `uname -r` 记在 `Provides: kernel-uname-r`。装包前会先删掉 Fedora
-  自带的 `kernel*` 包和 `/boot` 内容。
+- **第 2 步已跑通**：`kernel-liuqin` 包装进树里（切换前的内核是 756 个模块），
+  树从 6107 MiB 降到 5377 MiB（Fedora 自带的内核包和 515 MiB 的 `/boot` 都清掉了）。
+- **第 3 步已跑通**：`tools/build-liuqin-fedora-rootfs.sh` 负责把树整理成能启动
+  的根——写 `/etc/liuqin-native-root` 标记、清空 `machine-id`、SELinux 改成
+  permissive，并写出 `native-root.hashes`；CI 再出 boot.img、ext4 镜像和 7z
+  分卷。`kernel-liuqin` 包版本形如 `7.3.6-0.1.g<commit>`（RPM 的 Version/Release
+  里不能有 `-`，所以拆开写），真正的 `uname -r` 记在
+  `Provides: kernel-uname-r`。装包前会先删掉 Fedora 自带的 `kernel*` 包和
+  `/boot` 内容。
+- **第 4 步已跑通**（2026-11-27）：刷 `boot_a` + `userdata` 进到 plasma-setup，
+  `resize2fs` 和 `dnf upgrade` 验证过；传感器链在 11-28 跑通。现在这批只换内核
+  （kernel-ark 的 7.3.6），重新跑一次工作流、刷完按
+  [`INSTALL.zh-CN.md`](INSTALL.zh-CN.md) 第 4.7 节验。
 
 ## 还没确认的事
 

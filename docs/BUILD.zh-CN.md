@@ -10,8 +10,8 @@ artifact 解开后是平铺的一层（没有 `upload/` 之类的子目录），
 | 产物 | 内容 |
 |---|---|
 | `boot.img` | 内核 Image + 设备树 + initramfs + ABL overlay，补零到 192 MiB |
-| `rootfs.tgz.part-NN` | Android sparse 的 ext4 镜像（`rootfs.simg`）打成的 tgz，按 1900 MiB 切分 |
-| `SHA256SUMS` | 上面那个 `rootfs.tgz` 的哈希 |
+| `liuqin-fedora.7z.001…` | 固实 7z 分卷（每卷 1900 MiB）：`rootfs.simg`、`boot.img`、三个 RPM、包内 `SHA256SUMS` |
+| `SHA256SUMS` | 上面每个分卷的哈希 |
 | `native-root.hashes.gz` | 装配前那棵树的逐文件哈希（`sha256  /绝对路径`） |
 | `rootfs.manifest.gz` | 同一棵树的类型、权限、属主、路径 |
 | `kernel-liuqin-*.aarch64.rpm` | 内核模块包，用于只换内核时在系统里升级 |
@@ -45,7 +45,7 @@ artifact 解开后是平铺的一层（没有 `upload/` 之类的子目录），
 5. **boot.img**：编扬声器拓扑，用内核产物 + ABL overlay + 新 initramfs 组装；
 6. **ext4 镜像**：树放进 `native-root/`，`mke2fs` 成卷标 `LIUQIN_ROOT` 的 ext4，
    过 `e2fsck`、卷标和 `debugfs` 检查；
-7. **打包**：`img2simg` → `rootfs.tgz` → 1900 MiB 分片，连同其他产物上传。
+7. **打包**：`img2simg` → 7z 固实分卷（1900 MiB 一卷），连同报告和清单上传。
 
 树整理完之后还有两步离线校验，都在 CI 上跑，失败就不出镜像：
 
