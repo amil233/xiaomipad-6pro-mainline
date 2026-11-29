@@ -169,7 +169,8 @@ hexagonrpcd[...]: Tried to open /mnt/vendor/persist/sensors/registry/registry/..
 ## 上机确认（一次刷机就够）
 
 1. 重出 `liuqin-sensors` RPM、重装进树、重装镜像，刷 `boot_a` + `userdata`；
-2. 首启后跑 `provision-liuqin-from-persist.sh /`，输出里应有 `registry=<三位数>`；
+2. 首启后跑 `sudo liuqin-provision`（= `provision-liuqin-from-persist.sh /`，
+   随 liuqin-device 装在根里），输出里应有 `registry=<三位数>`；
 3. **重启**。DSP 的传感器列表是开机那一刻按 registry 建的：开机时 registry 还是空的
    （`liuqin-slpi` 会打 "registry not imported yet"），provision 之后不重启，DSP 不会
    重新读它，`ssccli` 只会得到"没有这个传感器"，代理也就起不来；

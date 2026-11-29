@@ -87,6 +87,14 @@ build_rpm() {
 		cp "$stage/usr/lib/firmware/updates/ath11k/WCN6855/hw2.0/regdb.bin" \
 			"$stage/usr/lib/firmware/updates/ath11k/WCN6855/hw2.1/regdb.bin"
 
+	say 'staging the provisioning tool'
+	# 出厂数据（WLAN/BT 地址、喇叭校准、SSC registry 与传感器校准）只能从
+	# persist 读，刷完机又没有别的办法把文件送进平板：脚本随包进根目录，
+	# 设备上直接 `sudo liuqin-provision`（= 仓库里的
+	# tools/provision-liuqin-from-persist.sh），不用再从刷机主机拷贝。
+	install -m 0755 "$project_root/tools/provision-liuqin-from-persist.sh" \
+		"$stage/usr/local/sbin/liuqin-provision"
+
 	say 'staging the rescue channel'
 	overlay=$project_root/device/fedora-overlay
 	busybox=$project_root/tools/local/busybox-arm64/usr/bin/busybox
@@ -100,6 +108,11 @@ build_rpm() {
 	cp "$overlay/etc/systemd/system/liuqin-usb-rescue.service" "$stage/etc/systemd/system/"
 	ln -sfn ../liuqin-usb-rescue.service \
 		"$stage/etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service"
+	# Fedora 的 rmtfs.service 是给 Qualcomm 笔记本的 modem 供文件的；这台没有
+	# modem，而且 fail-closed 的只读基线下它必然失败。drop-in 让它默认跳过。
+	mkdir -p "$stage/etc/systemd/system/rmtfs.service.d"
+	cp "$overlay/etc/systemd/system/rmtfs.service.d/10-liuqin.conf" \
+		"$stage/etc/systemd/system/rmtfs.service.d/"
 	cp "$overlay/etc/udev/rules.d/80-liuqin-fastrpc.rules" "$stage/etc/udev/rules.d/"
 	chmod 0755 "$stage/usr/local/bin/liuqin-shell" "$stage/usr/local/bin/busybox" \
 		"$stage/usr/local/sbin/liuqin-rescue" "$stage/usr/local/sbin/liuqin-usb-rescue"
@@ -134,10 +147,12 @@ cp -a $stage/. %{buildroot}/
 /usr/share/alsa/ucm2
 /usr/local/bin/busybox
 /usr/local/bin/liuqin-shell
+/usr/local/sbin/liuqin-provision
 /usr/local/sbin/liuqin-rescue
 /usr/local/sbin/liuqin-usb-rescue
 /etc/systemd/system/liuqin-usb-rescue.service
 /etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service
+/etc/systemd/system/rmtfs.service.d/10-liuqin.conf
 EOF
 
 	say "building $pkg_name-$version-1.aarch64.rpm"
@@ -198,8 +213,10 @@ check_tree() {
 	[ -d "$tree" ] || die "no Fedora tree at $tree"
 	for path in \
 		/usr/local/sbin/liuqin-rescue \
+		/usr/local/sbin/liuqin-provision \
 		/usr/local/bin/busybox \
 		/etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service \
+		/etc/systemd/system/rmtfs.service.d/10-liuqin.conf \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.0/board-2.bin \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.1/board-2.bin \
 		/usr/lib/firmware/novatek/liuqin/novatek_nt36532_m81_fw_tm.bin \

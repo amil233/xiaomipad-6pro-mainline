@@ -7,6 +7,10 @@
 #
 #   provision-liuqin-from-persist.sh [TARGET_ROOT]
 #
+# The Fedora root ships this file as /usr/local/sbin/liuqin-provision (same
+# script, same arguments), so on the tablet it is just `sudo liuqin-provision`
+# and no file has to be copied in from the flashing host.
+#
 # TARGET_ROOT defaults to / (the running system); the RAM-install flow passes
 # the fresh tree (e.g. /native-root).  persist is only ever mounted read-only
 # and is never written: when its ext4 journal was left unreplayed (the kernel

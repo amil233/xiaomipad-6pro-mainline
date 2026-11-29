@@ -5,6 +5,10 @@ Description=liuqin SSC accelerometer sample gate
 Requires=liuqin-hexagonrpcd-sdsp.service
 After=liuqin-hexagonrpcd-sdsp.service
 Before=iio-sensor-proxy.service
+# 出厂 registry/校准只有在 persist 里，刷完机要手工 `liuqin-provision` 才进根。
+# 那之前 SSC 里根本没有加速度计，gate 必然失败；让它被跳过而不是每次开机留
+# 一条红色失败，provision 之后重启就回来。
+ConditionPathExists=/var/lib/liuqin-sensors/registry/SHA256SUMS
 
 [Service]
 Type=oneshot

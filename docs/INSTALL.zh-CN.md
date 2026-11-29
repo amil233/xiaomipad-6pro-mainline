@@ -72,7 +72,8 @@ fastboot reboot
 
 ```sh
 # 1. 从 persist 分区取本机的 MAC、蓝牙地址、喇叭校准和传感器数据
-sudo sh tools/provision-liuqin-from-persist.sh /
+#    （脚本随 liuqin-device 装在根里，不用再从刷机主机拷）
+sudo liuqin-provision
 sudo reboot
 
 # 2. 镜像默认约 7 GiB，把它扩到整个 userdata
@@ -123,8 +124,9 @@ rootfs 一起换：
 
 1. 进 plasma-setup 建用户，**立刻**在终端里执行
    `sudo liuqin-rescue on` 并把自动锁屏关掉（触摸在自动锁屏唤醒后会失效）；
-2. 把仓库里的 `tools/provision-liuqin-from-persist.sh` 拷到平板，跑
-   `sudo sh provision-liuqin-from-persist.sh /`，期望输出里 `registry=<数字>`；
+2. 跑 `sudo liuqin-provision`（= 仓库里的
+   `tools/provision-liuqin-from-persist.sh`，已随 `liuqin-device` 装进
+   `/usr/local/sbin/`），期望输出里 `registry=<数字>`；
 3. 重启，逐项看：
    ```sh
    getent passwd fastrpc                  # 有输出
@@ -181,7 +183,7 @@ cat /proc/asound/cards
 sudo dmesg | grep -iE 'tplg|q6apm|audioreach|cs35l41'
 
 # 刷机会清掉 rootfs，校准要重新从 persist 导入，再重启
-sudo sh tools/provision-liuqin-from-persist.sh /
+sudo liuqin-provision
 sudo reboot
 
 speaker-test -D hw:0,0 -c 4 -r 48000 -F S24_LE -t sine -l 1

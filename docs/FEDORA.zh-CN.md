@@ -104,8 +104,10 @@ apt + overlay 编的，Fedora 上跑不了。做法是加一个 Fedora 版：
 meson/ninja 编，产物打成 `liuqin-sensors` RPM，内容包括：
 
 - `/usr/bin/hexagonrpcd`、它的 systemd 单元；
-- `/var/lib/liuqin-sensors/sensors/registry`（由 provision 从 persist 导入；
-  `-R` 前缀之下的布局见本文件后面的映射表）以及同级的 `sns_reg.conf`、`config/`；
+- `/var/lib/liuqin-sensors/registry`（由 provision 从 persist 导入；
+  `-R` 前缀之下是 `/usr/share/qcom/sm8450/Xiaomi/liuqin/sensors/`，里面的
+  `registry` 是指向它的符号链接，布局见本文件后面的映射表），以及
+  `sns_reg.conf`、`config/`、`sns_reg_version`；
 - 打过补丁的 `iio-sensor-proxy` 二进制（装在 `/usr/libexec/liuqin-iio-sensor-proxy`，由 drop-in
   改 `ExecStart`；单元、udev 规则、bus/polkit 策略仍由 Fedora 的包提供）。
 
@@ -182,6 +184,8 @@ meson/ninja 编，产物打成 `liuqin-sensors` RPM，内容包括：
     丢了 `earlycon=simplefb`/`keep_bootcon` 和
     `qcom_q6v5_pas.slpi_auto_boot=0`（这个参数在 kernel-ark 里是存在的，SLPI
     在开机时自动拉起正是要避免的）。现在恢复成板级 DTS 那一串，逐字一致。
+  - 刷完机要跑的那个 provision 脚本随 `liuqin-device` 进根
+    （`/usr/local/sbin/liuqin-provision`），不用再从刷机主机拷文件。
 
 ## 控制台和救援通道（2026-11-29 补）
 
@@ -193,6 +197,14 @@ meson/ninja 编，产物打成 `liuqin-sensors` RPM，内容包括：
   内核内建 `dwc3`/`libcomposite`/`usb_f_ncm` 和对应的 PHY。系统起来后
   `sudo liuqin-rescue on`，刷机主机上 `telnet 192.168.7.2 2323`。
   细节和兜底逻辑见 [`RESCUE.zh-CN.md`](RESCUE.zh-CN.md)。
+- **provision**：`sudo liuqin-provision`（= 仓库里的
+  `tools/provision-liuqin-from-persist.sh`，随 `liuqin-device` 装在
+  `/usr/local/sbin/`）。它从 persist 的只读挂载里取 WLAN/BT 地址、四路喇叭
+  校准、SSC registry 和传感器校准；传感器依赖它，所以没跑之前
+  `liuqin-ssc-sample-gate` 被**跳过**（不是失败），跑完重启就回来。
+- **rmtfs**：Fedora 的 modem 文件服务，本机没有 modem 支持，而且 fail-closed
+  把除根分区以外的块设备都设成只读，它打开 modemst1/2、fsg、fsc 必然失败。
+  drop-in 让它默认跳过；真把 modem 跑起来时 `sudo touch /etc/liuqin-rmtfs-enabled`。
 
 ## 还没确认的事
 
