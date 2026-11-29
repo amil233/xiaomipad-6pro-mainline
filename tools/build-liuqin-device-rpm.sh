@@ -115,6 +115,11 @@ build_rpm() {
 	mkdir -p "$stage/etc/systemd/system/rmtfs.service.d"
 	cp "$overlay/etc/systemd/system/rmtfs.service.d/10-liuqin.conf" \
 		"$stage/etc/systemd/system/rmtfs.service.d/"
+	# usb0 的地址由救援脚本管；NetworkManager 接管会把它换成自己 DHCP 拿到的
+	# 租约地址，telnet 就再也连不上（监听还在，地址变了）。
+	mkdir -p "$stage/etc/NetworkManager/conf.d"
+	cp "$overlay/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf" \
+		"$stage/etc/NetworkManager/conf.d/"
 	cp "$overlay/etc/udev/rules.d/80-liuqin-fastrpc.rules" "$stage/etc/udev/rules.d/"
 	chmod 0755 "$stage/usr/local/bin/liuqin-shell" "$stage/usr/local/bin/busybox" \
 		"$stage/usr/local/sbin/liuqin-rescue" "$stage/usr/local/sbin/liuqin-usb-rescue"
@@ -155,6 +160,7 @@ cp -a $stage/. %{buildroot}/
 /etc/systemd/system/liuqin-usb-rescue.service
 /etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service
 /etc/systemd/system/rmtfs.service.d/10-liuqin.conf
+/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf
 EOF
 
 	say "building $pkg_name-$version-1.aarch64.rpm"
@@ -219,6 +225,7 @@ check_tree() {
 		/usr/local/bin/busybox \
 		/etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service \
 		/etc/systemd/system/rmtfs.service.d/10-liuqin.conf \
+		/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.0/board-2.bin \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.1/board-2.bin \
 		/usr/lib/firmware/novatek/liuqin/novatek_nt36532_m81_fw_tm.bin \

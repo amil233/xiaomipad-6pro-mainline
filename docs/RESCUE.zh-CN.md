@@ -84,3 +84,28 @@ BusyBox、没有模块树，`dwc3`/`dwc3-qcom`/`libcomposite`/`usb_f_ncm` 和
 排查顺序：`ls /sys/class/net/usb0` → `systemctl status liuqin-usb-rescue` →
 `journalctl -b -u liuqin-usb-rescue` → `ls /sys/class/udc`、
 `cat /proc/cmdline`（要看得到 `earlycon=simplefb` 的那一版启动串）。
+
+### 显示 enabled 但 PuTTY 超时
+
+先看 `usb0` 的地址还在不在（监听套接字会一直挂在旧地址上，所以
+`ss -ltn` 有 192.168.7.2:2323 并不等于这个地址还在接口上）：
+
+```sh
+ip -br addr show usb0                 # 应该有 192.168.7.2/24
+nmcli -t device status | grep usb0    # 不该是 connected
+firewall-cmd --get-active-zones 2>/dev/null   # 装了 firewalld 的话，usb0 在 trusted
+```
+
+Fedora 的 NetworkManager 默认会接管新出现的以太网口，并按 DHCP 重新激活它：
+这个口上唯一的 DHCP 服务器就是我们自己的 `udhcpd`，NM 拿到 192.168.7.10
+的租约后就把 192.168.7.2 换掉，主机的 ARP 因此无人应答，PuTTY 表现为超时。
+镜像里已经用 `/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf` 把 `usb0`
+设成 unmanaged，救援脚本再把接口挂进 firewalld 的 `trusted` zone。
+
+在还没刷入这一版的机器上，可以手工验证/恢复：
+
+```sh
+sudo nmcli device set usb0 managed no
+sudo ip addr replace 192.168.7.2/24 dev usb0
+sudo systemctl restart liuqin-usb-rescue
+```

@@ -105,6 +105,18 @@ stop_listeners() {
 	$BB killall udhcpd telnetd 2>/dev/null || :
 }
 
+# firewalld 把没在 NM 里的新网卡放进默认 zone，那里不会放行 2323。维护
+# 通道是显式打开的，直接挂到 trusted。firewalld 没装/没跑时什么也不做。
+open_firewall() {
+	command -v firewall-cmd >/dev/null 2>&1 || return 0
+	firewall-cmd --zone=trusted --add-interface=usb0 >/dev/null 2>&1 || :
+}
+
+close_firewall() {
+	command -v firewall-cmd >/dev/null 2>&1 || return 0
+	firewall-cmd --zone=trusted --remove-interface=usb0 >/dev/null 2>&1 || :
+}
+
 case ${1:-start} in
 start)
 	if ! ensure_usb0; then
@@ -114,6 +126,7 @@ start)
 	stop_listeners
 	$BB ip link set usb0 up
 	$BB ip address add 192.168.7.2/24 dev usb0 2>/dev/null || :
+	open_firewall
 	cat >"$state/udhcpd.conf" <<'EOF'
 start 192.168.7.10
 end 192.168.7.19
@@ -129,6 +142,7 @@ EOF
 	;;
 stop)
 	stop_listeners
+	close_firewall
 	;;
 *) exit 2 ;;
 esac

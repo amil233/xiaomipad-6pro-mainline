@@ -137,6 +137,7 @@ ip link show wlp1s0 | grep ether     # 记下地址，重启，再看一次
 | 自动锁屏后触摸失效 | 开着自动锁屏、长时间无操作后熄屏，再唤醒时系统活着（长按电源能弹出登录框）但触摸没有事件。**关闭自动锁屏后不再触发**，属于体验问题，暂不阻塞；根因未定位（怀疑是挂起/恢复时触摸驱动的恢复顺序，见驱动里 `nvt_ts_resume` 对面板就绪的依赖）。要用时要能输入，先 `sudo systemctl mask sleep.target suspend.target` 或关掉自动锁屏 |
 | `rmtfs.service` 失败 | Fedora 给 Qualcomm 笔记本的 modem 文件服务；本机没有 modem 支持，而且 initramfs 的 fail-closed 把除根分区外的块设备都设成只读，它以读写方式打开 modemst1/2、fsg、fsc 必失败。已加 drop-in 默认跳过（`/etc/liuqin-rmtfs-enabled` 可重新启用），不再在开机时留红色 unit |
 | `liuqin-ssc-sample-gate.service` 失败 | 没跑 provision 时 registry 和传感器校准不在，SSC 里没有加速度计，gate 按设计失败。已加条件：registry 不在时**跳过**（不是失败）；`sudo liuqin-provision` + 重启后回来 |
+| `liuqin-rescue on` 显示 enabled 但 PuTTY 超时 | NetworkManager 会接管 `usb0`，从我们自己的 `udhcpd` 拿到 192.168.7.10 的租约后把 192.168.7.2 换掉，监听还在、地址没了，主机侧就是超时。已把 `usb0` 设成 unmanaged（`/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf`），并把接口挂进 firewalld 的 trusted zone |
 | 刷完机无法把文件送进平板 | `provision-liuqin-from-persist.sh` 已随 `liuqin-device` 装成 `/usr/local/sbin/liuqin-provision`，设备上直接 `sudo liuqin-provision`，不需要从刷机主机拷 |
 | 无 `/etc/fstab` | 根由 initramfs 挂好，systemd 不需要 fstab；确认没有服务因此报错 |
 | 内核升代 | 现在跟主线 7.3；Fedora 45 自带的也是 7.3.6，同代 |
