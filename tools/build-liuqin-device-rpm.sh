@@ -149,13 +149,22 @@ EOF
 	say "rpm: $out_dir/$pkg_name-$version-1.aarch64.rpm"
 }
 
+# Fedora 的 linux-firmware 用 install-xz 安装，树里是 .xz 而不是原文件名；
+# 内核的 FW_LOADER_COMPRESS_XZ 会自己解。断言时要认这几种后缀。
+tree_firmware_present() { # 树内绝对路径（不带压缩后缀）
+	for suffix in '' .xz .zst; do
+		[ -f "$tree$1$suffix" ] && return 0
+	done
+	return 1
+}
+
 ensure_cirrus_dsp_firmware() {
 	# 四个喇叭的 DSP 固件属于 Fedora 的 linux-firmware，但按厂商拆成了
 	# cirrus-audio-firmware 子包；KDE Mobile 的包集不保证装上它。缺了它
 	# cs35l41 不会 probe，音频这条链在刷机后才断。
 	cirrus_missing=
 	for firmware_name in cs35l41-dsp1-spk-prot.wmfw cs35l41-dsp1-spk-prot.bin; do
-		[ -f "$tree/usr/lib/firmware/cirrus/$firmware_name" ] || cirrus_missing=1
+		tree_firmware_present "/usr/lib/firmware/cirrus/$firmware_name" || cirrus_missing=1
 	done
 	[ -z "$cirrus_missing" ] && return 0
 	say 'the tree has no CS35L41 DSP firmware; fetching cirrus-audio-firmware'
@@ -200,7 +209,7 @@ check_tree() {
 		/usr/lib/firmware/qcom/sm8450/Xiaomi-Pad-6-Pro-tplg.bin \
 		/usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf \
 		/usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf; do
-		[ -f "$tree$path" ] || die "missing in the tree: $path"
+		tree_firmware_present "$path" || die "missing in the tree: $path"
 	done
 	say "firmware files: $(find "$tree/usr/lib/firmware" -type f | wc -l | tr -d ' ')"
 	say "package: $(rpm --root "$tree" -q $pkg_name 2>/dev/null || echo 'not installed')"
