@@ -92,7 +92,9 @@ build_rpm() {
 	# persist 读，刷完机又没有别的办法把文件送进平板：脚本随包进根目录，
 	# 设备上直接 `sudo liuqin-provision`（= 仓库里的
 	# tools/provision-liuqin-from-persist.sh），不用再从刷机主机拷贝。
-	install -m 0755 "$project_root/tools/provision-liuqin-from-persist.sh" \
+	# -D：$stage/usr/local/sbin 要到下面“rescue channel”那一步才建，
+	# 这里必须自己把上级目录带出来。
+	install -D -m 0755 "$project_root/tools/provision-liuqin-from-persist.sh" \
 		"$stage/usr/local/sbin/liuqin-provision"
 
 	say 'staging the rescue channel'
