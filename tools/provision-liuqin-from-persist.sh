@@ -138,10 +138,10 @@ for ch in TL TR BL BR; do
 done
 
 # --- SSC sensor registry -----------------------------------------------------
-# The registry is served by hexagonrpcd under the fastrpc account.  Fedora has no
-# such account yet (the sensor stack is not ported), so this part is skipped
-# with a warning instead of refusing to provision the rest.  WLAN/BT addresses
-# and the speaker calibration do not depend on it.
+# The registry is served by hexagonrpcd under the fastrpc account.  The Fedora
+# image creates that account (liuqin-sensors, via sysusers); an older tree that
+# lacks it skips this part with a warning instead of refusing to provision the
+# rest.  WLAN/BT addresses and the speaker calibration do not depend on it.
 nf_uid=$(awk -F: '$1=="fastrpc"{print $3}' "$tgt/etc/passwd" 2>/dev/null || true)
 nf_gid=$(awk -F: '$1=="fastrpc"{print $3}' "$tgt/etc/group" 2>/dev/null || true)
 count=skipped

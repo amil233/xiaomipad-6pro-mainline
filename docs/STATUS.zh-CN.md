@@ -23,6 +23,11 @@ boot.img 和内核包已经在真机上启动过（2026-11-27），传感器链�
 平板上次刷的还是切换前的内核（`7.3.0-gb746...`）。这一批要重新出 boot.img 和
 rootfs.simg，刷完按 [`INSTALL.zh-CN.md`](INSTALL.zh-CN.md) 第 4.7 节验。
 
+装配流程也按“驱动是模块”这一事实补了几处（`liuqin-slpi` 先显式
+`modprobe qcom_q6v5_pas`；内核包落地时核对设备模块清单；设备包确保 Cirrus 的
+DSP 固件在树里，Fedora 把它拆成 `cirrus-audio-firmware` 子包）。启动路径本身
+（UFS、PHY、GCC、RPMH、icc、pinctrl、ext4）在内核里全是内建，不依赖模块。
+
 ## 已经跑通的（都在 CI 上）
 
 下表是切换前那次构建（2026-11-26）的数字；换内核后以 CI 报告里的新数字为准。
