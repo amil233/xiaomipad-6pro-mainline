@@ -1,4 +1,6 @@
-liuqin first-boot diagnostic initramfs
+liuqin first-boot initramfs
 
-This image never mounts UFS. The telnet shell on USB port 2323 has no
-authentication and must never be exposed to an untrusted network.
+Persistent mode: mounts the Fedora root on userdata read-only, checks its
+marker, systemd, kernel release and module tree against the boot image, then
+hands over to systemd. The USB telnet shell on port 2323 has no authentication
+and must never be exposed to an untrusted network.

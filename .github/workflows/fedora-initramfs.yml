@@ -1,0 +1,97 @@
+name: Fedora initramfs
+# Rebuild the stage-1 initramfs alone against the latest kernel-ark build.
+#
+# The full Fedora rootfs workflow also builds one, but that job assembles the
+# whole root and takes much longer.  This one is for checking initramfs/init,
+# the firmware set and the boot arguments without reassembling the root, and it
+# uploads the cpio so a fresh image can be flashed with a matching boot.img.
+on:
+  push:
+    branches: [liuqin-installer-fedora]
+    paths:
+      - 'initramfs/**'
+      - 'tools/lib/build-initramfs.sh'
+      - 'tools/build-liuqin-audio-topology.sh'
+      - 'tools/fetch-busybox-arm64.sh'
+      - 'device/audio-topology/**'
+      - 'device/boot/**'
+      - 'device/charger-mode/**'
+      - 'device/firmware-pool/**'
+      - 'device/wlan-tuple/**'
+      - 'kernel/source.json'
+      - '.github/workflows/fedora-initramfs.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: liuqin-fedora-initramfs
+  cancel-in-progress: true
+jobs:
+  initramfs:
+    if: github.ref == 'refs/heads/liuqin-installer-fedora'
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential cpio gzip zstd binutils m4 alsa-utils file
+          sh project/tools/fetch-busybox-arm64.sh
+      - name: Download the kernel artifact
+        env:
+          GH_TOKEN: ${{ secrets.PAT_GET_KERNEL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "PAT_GET_KERNEL is empty: add it as a repository secret" >&2
+            exit 1
+          fi
+          repo="${{ github.repository_owner }}/kernel-ark-fedora"
+          branch=$(python3 -c "import json;print(json.load(open('project/kernel/source.json'))['branch'])")
+          run_id=$(gh run list -R "$repo" --workflow liuqin.yml \
+            --branch "$branch" --status success --limit 1 \
+            --json databaseId --jq '.[0].databaseId')
+          [ -n "$run_id" ] || { echo "no successful kernel run on $branch" >&2; exit 1; }
+          mkdir -p project/ci
+          gh run download "$run_id" -R "$repo" -D project/ci
+          ls project/ci
+      - name: Build the audio topology
+        run: |
+          OUTPUT="$PWD/project/out/Xiaomi-Pad-6-Pro-tplg.bin" \
+          AUDIOREACH_TOPOLOGY_DIR="$PWD/project/device/audio-topology/upstream" \
+            sh project/tools/build-liuqin-audio-topology.sh
+      - name: Build the initramfs
+        run: |
+          set -euo pipefail
+          kernel_dir=$(ls -d project/ci/liuqin-kernel-* | head -1)
+          release=$(cat "$kernel_dir/kernel-modules/kernel.release")
+          pool=$PWD/project/device/firmware-pool
+          OUT_DIR="$PWD/project/out/initramfs" \
+          EXPECTED_RELEASE="$release" \
+          ROOTFS=none LIUQIN_STORAGE_MODE=persistent LIUQIN_EMBED_ROOTFS=0 \
+          LIUQIN_ROOT_PROFILE=fedora LIUQIN_CHARGER_MODE=1 \
+          TOUCH_FIRMWARE_DIR="$pool/touch-nt36532/vendor/firmware" \
+          BT_FIRMWARE_DIR="$pool/bt-qca6490/vendor/bt_firmware/image" \
+          WLAN_BOARD_FILE="$pool/wlan-qca6490/vendor/firmware_mnt/image/qca6490/bd_m81.elf" \
+          WLAN_FIRMWARE_DIR="$pool/wlan-qca6490/upstream/WCN6855/hw2.0" \
+          WLAN_HSP2_TUPLE="$PWD/project/device/wlan-tuple" \
+          AUDIO_TOPOLOGY="$PWD/project/out/Xiaomi-Pad-6-Pro-tplg.bin" \
+          REGULATORY_FIRMWARE_DIR="$pool/regulatory/upstream" \
+          GPU_FIRMWARE_DIR="$pool/gpu-adreno730/vendor" \
+          DSP_FIRMWARE_DIR="$pool/dsp-sm8475/vendor/qcom/sm8475/liuqin" \
+          SLOT_SUCCESS_GCC=gcc \
+            sh project/tools/lib/build-initramfs.sh
+          ls -l project/out/initramfs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: liuqin-initramfs-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            project/out/initramfs/liuqin-firstboot.cpio.gz
+            project/out/Xiaomi-Pad-6-Pro-tplg.bin
+          retention-days: 7

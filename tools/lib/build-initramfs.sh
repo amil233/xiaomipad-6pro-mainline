@@ -36,10 +36,11 @@ touch_firmware_names="novatek_nt36532_m81_fw_csot.bin novatek_nt36532_m81_fw_tm.
 # hci_dev_open() straight away, which runs hdev->setup -- qca_setup() -- which
 # is where the two request_firmware() calls live. Nothing waits for a user: by
 # the time /init has finished counting block devices the requests have already
-# been made and answered, or already failed. Ubuntu Base ships no BlueZ, so
-# there is no second chance from userspace either: no hciconfig, no btmgmt,
-# nothing that could re-open hci0 once the rootfs is up. One megabyte, and it
-# is the difference between the driver having a chance and not.
+# been made and answered, or already failed. The Fedora root does ship BlueZ,
+# but its services start only after switch_root, so there is no second chance
+# from userspace while the initramfs is still the root filesystem. One
+# megabyte, and it is the difference between the driver having a chance and
+# not.
 #
 # The selection rule is explained by the callers: build-liuqin-fedora-boot.sh here,
 # the two scripts ship the identical set, from the identical directory, and both
@@ -48,10 +49,10 @@ bt_firmware_dir=${BT_FIRMWARE_DIR:-"$project_root/tools/local/firmware-liuqin/bt
 bt_firmware_pattern='^(hpbtfw2[01]\.tlv|hpnv2[01]g?\.(bin|b[0-9a-f]+))$'
 wlan_board_file=${WLAN_BOARD_FILE:-"$project_root/tools/local/firmware-liuqin/wlan-qca6490/vendor/firmware_mnt/image/qca6490/bd_m81.elf"}
 wlan_firmware_dir=${WLAN_FIRMWARE_DIR:-"$project_root/tools/local/firmware-liuqin/wlan-qca6490/upstream/WCN6855/hw2.0"}
-# The GNOME product image uses the complete HSP2-amss20 tuple that passed the
-# device validation. ath11k probes before
-# switch_root, so carrying this only in the stage-2 device layer would leave a
-# cold boot on the old HSP1.1 tuple.  Keep all four protocol inputs atomic and
+# The Fedora product image uses the complete HSP2-amss20 tuple that passed
+# the device validation. If ath11k is built in it probes before switch_root,
+# so carrying this only in the stage-2 device layer would leave a cold boot on
+# the old HSP1.1 tuple.  Keep all four protocol inputs atomic and
 # put raw copies in firmware/updates for both hardware revision request paths.
 wlan_hsp2_tuple=${WLAN_HSP2_TUPLE:-"$project_root/out/wlan"}
 audio_topology=${AUDIO_TOPOLOGY:-"$project_root/out/audio-topology/Xiaomi-Pad-6-Pro-tplg.bin"}
