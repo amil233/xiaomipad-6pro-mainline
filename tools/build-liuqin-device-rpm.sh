@@ -149,12 +149,36 @@ EOF
 	say "rpm: $out_dir/$pkg_name-$version-1.aarch64.rpm"
 }
 
+ensure_cirrus_dsp_firmware() {
+	# 四个喇叭的 DSP 固件属于 Fedora 的 linux-firmware，但按厂商拆成了
+	# cirrus-audio-firmware 子包；KDE Mobile 的包集不保证装上它。缺了它
+	# cs35l41 不会 probe，音频这条链在刷机后才断。
+	cirrus_missing=
+	for firmware_name in cs35l41-dsp1-spk-prot.wmfw cs35l41-dsp1-spk-prot.bin; do
+		[ -f "$tree/usr/lib/firmware/cirrus/$firmware_name" ] || cirrus_missing=1
+	done
+	[ -z "$cirrus_missing" ] && return 0
+	say 'the tree has no CS35L41 DSP firmware; fetching cirrus-audio-firmware'
+	command -v dnf >/dev/null 2>&1 ||
+		die 'dnf is needed to fetch cirrus-audio-firmware; run through tools/fedora-container.sh'
+	mkdir -p "$out_dir/tree-rpms"
+	rm -f "$out_dir"/tree-rpms/*.rpm
+	dnf -y download --destdir="$out_dir/tree-rpms" cirrus-audio-firmware \
+		>"$out_dir/tree-dnf.log" 2>&1 ||
+		{ tail -30 "$out_dir/tree-dnf.log" >&2; die 'dnf could not download cirrus-audio-firmware'; }
+	rpm --root "$tree" -U --noscripts --nosignature --nodeps --replacefiles \
+		"$out_dir"/tree-rpms/*.rpm >"$out_dir/tree-rpm.log" 2>&1 ||
+		{ tail -30 "$out_dir/tree-rpm.log" >&2; die 'rpm could not install cirrus-audio-firmware'; }
+	say 'installed into the tree: cirrus-audio-firmware'
+}
+
 install_into_tree() {
 	need rpm
 	[ -d "$tree" ] || die "no Fedora tree at $tree"
 	# shellcheck disable=SC2012
 	rpm_file=$(ls -t "$out_dir"/$pkg_name-*.aarch64.rpm 2>/dev/null | head -1)
 	[ -n "$rpm_file" ] || die "no RPM in $out_dir; run the build action first"
+	ensure_cirrus_dsp_firmware
 	say "installing $rpm_file"
 	rpm --root "$tree" -U --replacepkgs --noscripts --nosignature --nodeps "$rpm_file" ||
 		die 'rpm could not install the package'
@@ -169,6 +193,10 @@ check_tree() {
 		/etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.0/board-2.bin \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.1/board-2.bin \
+		/usr/lib/firmware/novatek/liuqin/novatek_nt36532_m81_fw_tm.bin \
+		/usr/lib/firmware/novatek/liuqin/novatek_nt36532_m81_fw_csot.bin \
+		/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot.wmfw \
+		/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot.bin \
 		/usr/lib/firmware/qcom/sm8450/Xiaomi-Pad-6-Pro-tplg.bin \
 		/usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf \
 		/usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf; do
