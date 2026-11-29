@@ -195,6 +195,18 @@ speaker-test -D hw:0,0 -c 4 -r 48000 -F S24_LE -t sine -l 1
 - UCM 没匹配：`alsaucm -c sm8450 list`，或直接看
   `/usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf` 在不在。
 
+控制台和救援这批也换了内核行为，顺手看一眼：
+
+```sh
+tr ' ' '\n' </proc/cmdline | grep -E 'earlycon=simplefb|slpi_auto_boot'  # 两行都要有
+ls /sys/class/net/usb0        # stage-1 的 NCM gadget 还在
+sudo liuqin-rescue on         # 刷机主机上 telnet 192.168.7.2 2323
+```
+
+开机字应该是 16x32 的 Terminus（不是 8x16）。如果还是小字，或者
+`usb0` 不在，说明刷的 `boot.img` 不是这一版内核——这两样都在内核配置里，
+不在 rootfs 里。
+
 其余回归项：`monitor-sensor` 有加速度计、`zramctl` 有 zram0、Wi-Fi 正常、
 触控能点、屏幕没有花。
 

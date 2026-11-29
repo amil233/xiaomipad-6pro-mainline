@@ -169,6 +169,30 @@ meson/ninja 编，产物打成 `liuqin-sensors` RPM，内容包括：
   `resize2fs` 和 `dnf upgrade` 验证过；传感器链在 11-28 跑通。现在这批只换内核
   （kernel-ark 的 7.3.6），重新跑一次工作流、刷完按
   [`INSTALL.zh-CN.md`](INSTALL.zh-CN.md) 第 4.7 节验。
+- **第 5 步：换内核后第一次真机启动**（2026-11-29）：能进系统、能建用户，但
+  暴露三处缺口，都补在 kernel-ark 的 `custom-overrides` 和集成仓的启动串里：
+  - 控制台字号：Fedora 不带编译进来的额外字体，8x16 的字形在 309 ppi 上不到
+    1 mm。补 `CONFIG_FONTS`/`CONFIG_FONT_8x16`/`CONFIG_FONT_TER16x32`，
+    earlycon 按名字取 TER16x32；
+  - USB 救援：initramfs 没有模块树，而 Fedora 把 gadget 栈全编成模块，stage 1
+    建不出 `usb0`。把 `USB_GADGET`/`USB_CONFIGFS`/`USB_DWC3`/`USB_DWC3_QCOM`
+    和两块 PHY（Femto v2、QMP combo）、eUSB2 repeater、`TYPEC` 改成内建；
+  - 启动串：Fedora 的 boot.img 用 `device/native-bootargs.txt` 覆盖
+    `/chosen/bootargs`，那一串之前被删成 `console=tty0 rootwait panic=15`，
+    丢了 `earlycon=simplefb`/`keep_bootcon` 和
+    `qcom_q6v5_pas.slpi_auto_boot=0`（这个参数在 kernel-ark 里是存在的，SLPI
+    在开机时自动拉起正是要避免的）。现在恢复成板级 DTS 那一串，逐字一致。
+
+## 控制台和救援通道（2026-11-29 补）
+
+- **字号**：面板 1800x2880、309 ppi。Terminus 16x32 比 8x16 大一圈，earlycon、
+  fbcon、drm_log 在 1800x2880 上都会选它（`get_default_font()` 对高分辨率屏
+  给大字体加分）。刷完如果还是小字，说明 `boot_a` 里不是这一版内核：
+  `cat /proc/cmdline` 里没有 `earlycon=simplefb` 就是旧的启动串。
+- **救援**：`usb0` 由 stage 1 的 initramfs 建好并跨 switch_root 保留，前提是
+  内核内建 `dwc3`/`libcomposite`/`usb_f_ncm` 和对应的 PHY。系统起来后
+  `sudo liuqin-rescue on`，刷机主机上 `telnet 192.168.7.2 2323`。
+  细节和兜底逻辑见 [`RESCUE.zh-CN.md`](RESCUE.zh-CN.md)。
 
 ## 还没确认的事
 

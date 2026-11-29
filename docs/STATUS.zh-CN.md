@@ -2,8 +2,8 @@
 
 这条分支做的是把平板从 Ubuntu + GNOME 换成 Fedora 45 KDE Plasma Mobile。根、
 boot.img 和内核包已经在真机上启动过（2026-11-27），传感器链在 11-28 跑通。
-2026-11-29 起内核改由 kernel-ark 的 `liuqin-fedora` 构建，这批要把整机镜像换成
-新内核后再上机，下面分开写已经验证的和还没验证的。
+2026-11-29 起内核改由 kernel-ark 的 `liuqin-fedora` 构建；同一批已经在真机上
+启动过（见下面的 11-29 一节），下面分开写已经验证的和还没验证的。
 
 会变的数字（内核版本、镜像哈希）不写死，用命令现场查。
 
@@ -27,6 +27,20 @@ rootfs.simg，刷完按 [`INSTALL.zh-CN.md`](INSTALL.zh-CN.md) 第 4.7 节验。
 `modprobe qcom_q6v5_pas`；内核包落地时核对设备模块清单；设备包确保 Cirrus 的
 DSP 固件在树里，Fedora 把它拆成 `cirrus-audio-firmware` 子包）。启动路径本身
 （UFS、PHY、GCC、RPMH、icc、pinctrl、ext4）在内核里全是内建，不依赖模块。
+
+## 2026-11-29：kernel-ark 内核第一次上机
+
+刷 `boot_a` + `userdata` 后能进系统、能建用户，根、桌面、准入都过了。同时暴露
+三个问题，原因都在"内核配置/启动串照搬了 Fedora 默认值"这一侧，已修：
+
+| 现象 | 原因 | 修在哪 |
+|---|---|---|
+| 开机控制台字号很小，第一屏只占屏幕一角 | Fedora 不编译额外字体，earlycon/fbcon 用 8x16（309 ppi 下不到 1 mm）；启动串还被删成 `console=tty0 rootwait panic=15`，没有 `earlycon=simplefb` | kernel-ark 补 `CONFIG_FONTS`/`CONFIG_FONT_8x16`/`CONFIG_FONT_TER16x32`；集成仓把 `device/native-bootargs.txt` 恢复成板级 DTS 那一串 |
+| 开机有红色报错（systemd 单元失败） | 同一处启动串丢了 `qcom_q6v5_pas.slpi_auto_boot=0`（这个参数在 kernel-ark 里存在），SLPI 在用户态就绪前被自动拉起 | 启动串恢复；`liuqin-slpi` 仍按原逻辑接管 |
+| `sudo liuqin-rescue on` 报 `Rescue is not listening` | initramfs 没有模块树，而 Fedora 把 gadget 栈全编成模块，stage 1 建不出 `usb0`；旧内核上这些是内建的 | kernel-ark 把 `USB_GADGET`/`USB_CONFIGFS`/`USB_DWC3`/`USB_DWC3_QCOM`、Femto v2 HS PHY、QMP combo PHY、eUSB2 repeater、`TYPEC` 改成内建；`liuqin-usb-rescue` 加兜底和显式报错 |
+
+红色报错的具体单元还没逐条抄下来；复测时 `systemctl --failed` 和
+`journalctl -b -p err` 一起看。这三个修都要重出 boot.img，只刷 rootfs 没用。
 
 ## 已经跑通的（都在 CI 上）
 
@@ -104,7 +118,7 @@ ip link show wlp1s0 | grep ether     # 记下地址，重启，再看一次
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| kernel-ark 内核 | 未验证 | 切换前的 `7.3.0-gb746...` 在 11-27 启动过；这批换成 7.3.6 后重刷 |
+| kernel-ark 内核 | 已启动（11-29） | 7.3.6 能进系统、建用户；控制台字号、SLPI 启动和 USB 救援三处已修，等重刷复测 |
 | 显示 / 触控 | 显示已验证 | 11-27 进到 plasma-setup；触控驱动这批改成内建，要复测 |
 | Wi-Fi / 蓝牙 | Wi-Fi 已验证 | 没跑 provision 就能用；蓝牙地址来自 persist，还未单独验 |
 | 音频 | 未验证 | 拓扑、UCM2、CS35L41 都已齐，这批第一次能真正验 |
