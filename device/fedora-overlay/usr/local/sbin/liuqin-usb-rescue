@@ -3,11 +3,115 @@
 set -eu
 BB=/usr/local/bin/busybox
 state=/run/liuqin-usb-rescue
+gadget=/sys/kernel/config/usb_gadget/liuqin
 mkdir -p "$state"
+
+warn() { printf 'liuqin-usb-rescue: %s\n' "$*" >&2; }
+
+# usb0 normally comes from the stage-1 initramfs, which builds the same
+# configfs gadget before switch_root.  This is the second chance: the port can
+# be switched away from device once the desktop is up (UCSI on the ADSP owns
+# the data role), and an image whose kernel did not build the USB stack in
+# never had a gadget at all.  Rebuild it here so the maintenance channel does
+# not depend on what stage 1 managed to do.
+bind_udc() {
+	udc=
+	for path in /sys/class/udc/*; do
+		[ -e "$path" ] || continue
+		udc=${path##*/}
+		break
+	done
+	[ -n "$udc" ] || return 1
+	current=$(cat "$gadget/UDC" 2>/dev/null || :)
+	[ "$current" != "$udc" ] || return 0
+	# configfs refuses to switch controllers until the old one is released.
+	if [ -n "$current" ]; then
+		printf '\n' >"$gadget/UDC" 2>/dev/null || :
+	fi
+	printf '%s\n' "$udc" >"$gadget/UDC"
+}
+
+build_gadget() {
+	[ -d /sys/kernel/config/usb_gadget ] || return 1
+	mkdir -p "$gadget" 2>/dev/null || :
+	[ -d "$gadget" ] || return 1
+
+	# Same identity and function the initramfs uses; keep the two in sync.
+	printf '0x1d6b\n' >"$gadget/idVendor" 2>/dev/null || :
+	printf '0x1040\n' >"$gadget/idProduct" 2>/dev/null || :
+	printf '0x0100\n' >"$gadget/bcdDevice" 2>/dev/null || :
+	printf '0x0200\n' >"$gadget/bcdUSB" 2>/dev/null || :
+	mkdir -p "$gadget/strings/0x409" 2>/dev/null || :
+	printf '000000000001\n' >"$gadget/strings/0x409/serialnumber" 2>/dev/null || :
+	printf 'Xiaomi Pad 6 Pro mainline\n' >"$gadget/strings/0x409/manufacturer" 2>/dev/null || :
+	printf 'liuqin rescue shell\n' >"$gadget/strings/0x409/product" 2>/dev/null || :
+	mkdir -p "$gadget/configs/c.1/strings/0x409" 2>/dev/null || :
+	printf 'USB network rescue\n' >"$gadget/configs/c.1/strings/0x409/configuration" 2>/dev/null || :
+	printf '500\n' >"$gadget/configs/c.1/MaxPower" 2>/dev/null || :
+
+	mkdir -p "$gadget/functions" 2>/dev/null || :
+	function_name=
+	for candidate in ncm.usb0 ecm.usb0; do
+		[ -d "$gadget/functions/$candidate" ] || continue
+		function_name=$candidate
+		break
+	done
+	if [ -z "$function_name" ]; then
+		for candidate in ncm.usb0 ecm.usb0; do
+			mkdir "$gadget/functions/$candidate" 2>/dev/null || continue
+			function_name=$candidate
+			break
+		done
+	fi
+	[ -n "$function_name" ] || return 1
+
+	printf '02:00:00:00:07:02\n' >"$gadget/functions/$function_name/dev_addr" 2>/dev/null || :
+	printf '02:00:00:00:07:01\n' >"$gadget/functions/$function_name/host_addr" 2>/dev/null || :
+	if [ ! -e "$gadget/configs/c.1/$function_name" ]; then
+		ln -s "$gadget/functions/$function_name" \
+			"$gadget/configs/c.1/$function_name" 2>/dev/null || :
+	fi
+	bind_udc
+}
+
+ensure_usb0() {
+	[ -e /sys/class/net/usb0 ] && return 0
+
+	# The rescue channel is always the peripheral side, so claim that role
+	# from the switch explicitly (the initramfs does the same in stage 1).
+	for role in /sys/class/usb_role/*/role; do
+		[ -w "$role" ] || continue
+		printf 'device\n' >"$role" 2>/dev/null || :
+	done
+
+	# Give the controller time to register a UDC after the role change.
+	attempt=0
+	while [ "$attempt" -lt 5 ] && [ -z "$(ls -A /sys/class/udc 2>/dev/null)" ]; do
+		attempt=$((attempt + 1))
+		sleep 1
+	done
+
+	build_gadget || :
+
+	attempt=0
+	while [ "$attempt" -lt 5 ] && [ ! -e /sys/class/net/usb0 ]; do
+		attempt=$((attempt + 1))
+		sleep 1
+	done
+	[ -e /sys/class/net/usb0 ]
+}
+
+stop_listeners() {
+	$BB killall udhcpd telnetd 2>/dev/null || :
+}
 
 case ${1:-start} in
 start)
-	[ -e /sys/class/net/usb0 ] || exit 0
+	if ! ensure_usb0; then
+		warn 'usb0 is missing; the gadget could not be built (kernel USB stack or UDC unavailable)'
+		exit 1
+	fi
+	stop_listeners
 	$BB ip link set usb0 up
 	$BB ip address add 192.168.7.2/24 dev usb0 2>/dev/null || :
 	cat >"$state/udhcpd.conf" <<'EOF'
@@ -24,7 +128,7 @@ EOF
 	$BB telnetd -b 192.168.7.2:2323 -l /usr/local/bin/liuqin-shell
 	;;
 stop)
-	$BB killall telnetd udhcpd 2>/dev/null || :
+	stop_listeners
 	;;
 *) exit 2 ;;
 esac

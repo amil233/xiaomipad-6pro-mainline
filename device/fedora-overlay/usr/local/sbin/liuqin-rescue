@@ -6,7 +6,15 @@ marker=/etc/liuqin-rescue-enabled
 unit=liuqin-usb-rescue.service
 
 listening() {
-    ss -H -ltn 'sport = :2323' | awk '
+    # iproute2 is the normal case; the rescue package always carries busybox,
+    # so fall back to its netstat rather than reporting a false "inactive".
+    if command -v ss >/dev/null 2>&1; then
+        ss -H -ltn 'sport = :2323' | awk '
+            $4 == "192.168.7.2:2323" { found = 1 }
+            END { exit !found }'
+        return
+    fi
+    /usr/local/bin/busybox netstat -ltn | awk '
         $4 == "192.168.7.2:2323" { found = 1 }
         END { exit !found }'
 }

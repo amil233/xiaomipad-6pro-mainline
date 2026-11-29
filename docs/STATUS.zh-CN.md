@@ -35,7 +35,7 @@ DSP 固件在树里，Fedora 把它拆成 `cirrus-audio-firmware` 子包）。�
 
 | 现象 | 原因 | 修在哪 |
 |---|---|---|
-| 开机控制台字号很小，第一屏只占屏幕一角 | Fedora 不编译额外字体，earlycon/fbcon 用 8x16（309 ppi 下不到 1 mm）；启动串还被删成 `console=tty0 rootwait panic=15`，没有 `earlycon=simplefb` | kernel-ark 补 `CONFIG_FONTS`/`CONFIG_FONT_8x16`/`CONFIG_FONT_TER16x32`；集成仓把 `device/native-bootargs.txt` 恢复成板级 DTS 那一串 |
+| 开机控制台字号很小，第一屏只占屏幕一角 | Fedora 不编译额外字体，earlycon/fbcon 用 8x16（309 ppi 下约 1.3 mm 高）；启动串还被删成 `console=tty0 rootwait panic=15`，没有 `earlycon=simplefb` | kernel-ark 补 `CONFIG_FONTS`/`CONFIG_FONT_8x16`/`CONFIG_FONT_TER16x32`；集成仓把 `device/native-bootargs.txt` 恢复成板级 DTS 那一串 |
 | 开机有红色报错（systemd 单元失败） | 同一处启动串丢了 `qcom_q6v5_pas.slpi_auto_boot=0`（这个参数在 kernel-ark 里存在），SLPI 在用户态就绪前被自动拉起 | 启动串恢复；`liuqin-slpi` 仍按原逻辑接管 |
 | `sudo liuqin-rescue on` 报 `Rescue is not listening` | initramfs 没有模块树，而 Fedora 把 gadget 栈全编成模块，stage 1 建不出 `usb0`；旧内核上这些是内建的 | kernel-ark 把 `USB_GADGET`/`USB_CONFIGFS`/`USB_DWC3`/`USB_DWC3_QCOM`、Femto v2 HS PHY、QMP combo PHY、eUSB2 repeater、`TYPEC` 改成内建；`liuqin-usb-rescue` 加兜底和显式报错 |
 

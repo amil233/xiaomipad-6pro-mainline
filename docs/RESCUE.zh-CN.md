@@ -55,3 +55,32 @@ fastboot reboot
 - 如果 UFS 没能进入 fail-closed，init 会拒绝启动 telnet，只在本地控制台
   显示原因；这时不要强刷。
 - 不要把救援镜像留在 `boot_a` 当日常启动镜像。
+
+## 系统起来之后的 USB 救援通道
+
+stage 1 的 shell 只在准入失败时出现；系统正常起来以后，维护通道是
+`sudo liuqin-rescue on`（单元 `liuqin-usb-rescue.service`）。它不自己造网卡，
+用的是 initramfs 在 stage 1 建好、跨 switch_root 留在内核里的 NCM gadget
+（`usb0`，平板 `192.168.7.2`，刷机主机 `telnet 192.168.7.2 2323`）。
+
+因此这条通道成立的前提是内核把 USB gadget 栈**内建**：initramfs 只有静态
+BusyBox、没有模块树，`dwc3`/`dwc3-qcom`/`libcomposite`/`usb_f_ncm` 和
+`usb_1_hsphy`（SNPS Femto v2）、`usb_1_qmpphy`（QMP combo）、eUSB2 repeater
+都必须 `=y`。设备侧这几项都是 `=m`；缺了它们的镜像里 `usb0` 根本不会出现，
+`liuqin-rescue on` 只会报 `Rescue is not listening`。
+
+2026-11-29 起：
+
+- kernel-ark 的 `liuqin-fedora` 把这一组全部改成内建（见该仓
+  `redhat/configs/custom-overrides/generic/arm/aarch64/`）。
+- `liuqin-usb-rescue start` 会兜底：`usb0` 不在时先把端口角色切回 device，
+  必要时按 stage 1 的参数重建 configfs gadget，再等 `usb0` 出现；
+  建不出来就直接报 `usb0 is missing` 并以失败退出，不再静默成功。
+- 单元里的 `ExecStartPre` 会先 `modprobe` 这组模块，所以刷的是旧内核
+  （这些还是模块）时这条通道也能手工救回来。
+- `liuqin-rescue` 的监听检查在没装 iproute2 的树上退回 busybox `netstat`，
+  不会再把“其实在监听”误报成 inactive。
+
+排查顺序：`ls /sys/class/net/usb0` → `systemctl status liuqin-usb-rescue` →
+`journalctl -b -u liuqin-usb-rescue` → `ls /sys/class/udc`、
+`cat /proc/cmdline`（要看得到 `earlycon=simplefb` 的那一版启动串）。

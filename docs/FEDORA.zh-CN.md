@@ -171,8 +171,8 @@ meson/ninja 编，产物打成 `liuqin-sensors` RPM，内容包括：
   [`INSTALL.zh-CN.md`](INSTALL.zh-CN.md) 第 4.7 节验。
 - **第 5 步：换内核后第一次真机启动**（2026-11-29）：能进系统、能建用户，但
   暴露三处缺口，都补在 kernel-ark 的 `custom-overrides` 和集成仓的启动串里：
-  - 控制台字号：Fedora 不带编译进来的额外字体，8x16 的字形在 309 ppi 上不到
-    1 mm。补 `CONFIG_FONTS`/`CONFIG_FONT_8x16`/`CONFIG_FONT_TER16x32`，
+  - 控制台字号：Fedora 不带编译进来的额外字体，8x16 的字形在 309 ppi 上只有
+    ~1.3 mm 高。补 `CONFIG_FONTS`/`CONFIG_FONT_8x16`/`CONFIG_FONT_TER16x32`，
     earlycon 按名字取 TER16x32；
   - USB 救援：initramfs 没有模块树，而 Fedora 把 gadget 栈全编成模块，stage 1
     建不出 `usb0`。把 `USB_GADGET`/`USB_CONFIGFS`/`USB_DWC3`/`USB_DWC3_QCOM`
