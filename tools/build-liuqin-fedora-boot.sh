@@ -11,7 +11,6 @@ sha() { sha256sum "$1" | cut -d' ' -f1; }
 out_dir=${OUT_DIR:-"$project_root/out/fedora-boot"}
 kernel_source=${KERNEL_SOURCE:-"$project_root/../linux-sm8450-liuqin"}
 kernel_out=${KERNEL_OUT:-"$project_root/out/kernel"}
-audio_topology=${AUDIO_TOPOLOGY:?"set AUDIO_TOPOLOGY to the built AudioReach topology"}
 firmware_pool=${FIRMWARE_POOL:?"set FIRMWARE_POOL to the prepared firmware input directory"}
 wlan_tuple=${WLAN_HSP2_TUPLE:?"set WLAN_HSP2_TUPLE to the prepared WLAN tuple"}
 stock_overlay_dir=${STOCK_OVERLAY_DIR:?"set STOCK_OVERLAY_DIR to the extracted stock DTBO entries"}
@@ -58,7 +57,7 @@ case $out_dir in
 esac
 case $out_dir in */../*|*/..|*/./*) die 'output path must not contain traversal' ;; esac
 [ ! -e "$out_dir" ] && [ ! -L "$out_dir" ] || die "output already exists: $out_dir"
-for input in "$image" "$raw_dtb" "$audio_topology" "$dtc" "$fdtoverlay"; do
+for input in "$image" "$raw_dtb" "$dtc" "$fdtoverlay"; do
 	[ -f "$input" ] || die "input missing: $input"
 done
 [ -d "$firmware_pool" ] && [ -d "$wlan_tuple" ] &&
@@ -123,7 +122,6 @@ LIUQIN_STORAGE_MODE=persistent LIUQIN_ROOT_PROFILE=fedora LIUQIN_EMBED_ROOTFS=0 
 	REGULATORY_FIRMWARE_DIR="$firmware_pool/regulatory/upstream" \
 	GPU_FIRMWARE_DIR="$firmware_pool/gpu-adreno730/vendor" \
 	DSP_FIRMWARE_DIR="$firmware_pool/dsp-sm8475/vendor/qcom/sm8475/liuqin" \
-	AUDIO_TOPOLOGY="$audio_topology" \
 	OUT_DIR="$out_dir/initramfs" sh "$project_root/tools/lib/build-initramfs.sh"
 
 python3 - "$out_dir/initramfs/liuqin-firstboot.cpio.gz" "$out_dir/liuqin-firstboot.cpio.gz" <<'PY'

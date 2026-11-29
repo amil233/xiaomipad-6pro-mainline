@@ -11,9 +11,7 @@ on:
     paths:
       - 'initramfs/**'
       - 'tools/lib/build-initramfs.sh'
-      - 'tools/build-liuqin-audio-topology.sh'
       - 'tools/fetch-busybox-arm64.sh'
-      - 'device/audio-topology/**'
       - 'device/boot/**'
       - 'device/charger-mode/**'
       - 'device/firmware-pool/**'
@@ -60,11 +58,6 @@ jobs:
           mkdir -p project/ci
           gh run download "$run_id" -R "$repo" -D project/ci
           ls project/ci
-      - name: Build the audio topology
-        run: |
-          OUTPUT="$PWD/project/out/Xiaomi-Pad-6-Pro-tplg.bin" \
-          AUDIOREACH_TOPOLOGY_DIR="$PWD/project/device/audio-topology/upstream" \
-            sh project/tools/build-liuqin-audio-topology.sh
       - name: Build the initramfs
         run: |
           set -euo pipefail
@@ -80,7 +73,6 @@ jobs:
           WLAN_BOARD_FILE="$pool/wlan-qca6490/vendor/firmware_mnt/image/qca6490/bd_m81.elf" \
           WLAN_FIRMWARE_DIR="$pool/wlan-qca6490/upstream/WCN6855/hw2.0" \
           WLAN_HSP2_TUPLE="$PWD/project/device/wlan-tuple" \
-          AUDIO_TOPOLOGY="$PWD/project/out/Xiaomi-Pad-6-Pro-tplg.bin" \
           REGULATORY_FIRMWARE_DIR="$pool/regulatory/upstream" \
           GPU_FIRMWARE_DIR="$pool/gpu-adreno730/vendor" \
           DSP_FIRMWARE_DIR="$pool/dsp-sm8475/vendor/qcom/sm8475/liuqin" \
@@ -93,5 +85,4 @@ jobs:
           if-no-files-found: error
           path: |
             project/out/initramfs/liuqin-firstboot.cpio.gz
-            project/out/Xiaomi-Pad-6-Pro-tplg.bin
           retention-days: 7

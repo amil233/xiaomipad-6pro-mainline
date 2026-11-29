@@ -10,6 +10,8 @@ on:
       - 'tools/build-liuqin-fedora-base.sh'
       - 'tools/build-liuqin-kernel-rpm.sh'
       - 'tools/build-liuqin-device-rpm.sh'
+      - 'tools/build-liuqin-audio-topology.sh'
+      - 'device/audio-topology/**'
       - 'tools/build-liuqin-sensors-rpm.sh'
       - 'device/sensors/**'
       - 'device/firmware/**'
@@ -82,6 +84,12 @@ jobs:
           gh run download "$run_id" -R "$repo" -D project/ci
           ls project/ci
 
+      - name: Build the audio topology
+        run: |
+          OUTPUT="$PWD/project/out/Xiaomi-Pad-6-Pro-tplg.bin" \
+          AUDIOREACH_TOPOLOGY_DIR="$PWD/project/device/audio-topology/upstream" \
+            sh project/tools/build-liuqin-audio-topology.sh
+
       # The runner is Ubuntu: no rpmbuild, no dnf, no Fedora userland.  A
       # fedora:45 container gives the native aarch64 RPM tooling; the wrapper
       # pins the image platform and refuses to run if the container comes up
@@ -93,12 +101,14 @@ jobs:
              sh tools/build-liuqin-kernel-rpm.sh install &&
              sh tools/build-liuqin-kernel-rpm.sh check'
 
-      # 容器里是 root，project/out 会被它建成 root 拥有的目录。后面编拓扑、装
+      # 容器里是 root，project/out 会被它建成 root 拥有的目录。后面装
       # boot.img、跑报告都要以 runner 用户往这里写，所以立刻交还所有权。
       - name: Build and install the device files
         run: |
           sh project/tools/fedora-container.sh \
-            'OUT=/work/out/fedora-device sh tools/build-liuqin-device-rpm.sh build &&
+            'AUDIO_TOPOLOGY=/work/out/Xiaomi-Pad-6-Pro-tplg.bin \
+             OUT=/work/out/fedora-device sh tools/build-liuqin-device-rpm.sh build &&
+             AUDIO_TOPOLOGY=/work/out/Xiaomi-Pad-6-Pro-tplg.bin \
              OUT=/work/out/fedora-device sh tools/build-liuqin-device-rpm.sh install'
 
       - name: Build and install the sensor userspace
@@ -165,12 +175,6 @@ jobs:
           }
           echo "proxy startup chain OK"
 
-      - name: Build the audio topology
-        run: |
-          OUTPUT="$PWD/project/out/Xiaomi-Pad-6-Pro-tplg.bin" \
-          AUDIOREACH_TOPOLOGY_DIR="$PWD/project/device/audio-topology/upstream" \
-            sh project/tools/build-liuqin-audio-topology.sh
-
       - name: Assemble boot.img
         run: |
           set -euo pipefail
@@ -178,7 +182,6 @@ jobs:
           sudo env \
             KERNEL_OUT="$PWD/$kernel_dir/kernel" \
             OUT_DIR="$PWD/project/out/boot" \
-            AUDIO_TOPOLOGY="$PWD/project/out/Xiaomi-Pad-6-Pro-tplg.bin" \
             FIRMWARE_POOL="$PWD/project/device/firmware-pool" \
             WLAN_HSP2_TUPLE="$PWD/project/device/wlan-tuple" \
             STOCK_OVERLAY_DIR="$PWD/project/device/abl-analysis/dtbo" \

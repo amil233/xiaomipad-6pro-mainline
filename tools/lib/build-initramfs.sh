@@ -55,7 +55,6 @@ wlan_firmware_dir=${WLAN_FIRMWARE_DIR:-"$project_root/tools/local/firmware-liuqi
 # the old HSP1.1 tuple.  Keep all four protocol inputs atomic and
 # put raw copies in firmware/updates for both hardware revision request paths.
 wlan_hsp2_tuple=${WLAN_HSP2_TUPLE:-"$project_root/out/wlan"}
-audio_topology=${AUDIO_TOPOLOGY:-"$project_root/out/audio-topology/Xiaomi-Pad-6-Pro-tplg.bin"}
 regulatory_firmware_dir=${REGULATORY_FIRMWARE_DIR:-"$project_root/tools/local/firmware-liuqin/regulatory/upstream"}
 gpu_firmware_dir=${GPU_FIRMWARE_DIR:-"$project_root/tools/local/firmware-liuqin/gpu-adreno730/vendor"}
 dsp_firmware_dir=${DSP_FIRMWARE_DIR:-"$project_root/tools/local/firmware-liuqin/dsp-sm8475/vendor/qcom/sm8475/liuqin"}
@@ -131,10 +130,6 @@ if [ "$root_profile" = fedora ]; then
 			}
 			done
 	done
-	[ -f "$audio_topology" ] && [ ! -L "$audio_topology" ] || {
-		echo "error: AudioReach topology is unavailable: $audio_topology" >&2
-		exit 1
-	}
 fi
 if [ ! -x "$busybox" ]; then
 	echo "error: static ARM64 BusyBox is unavailable: $busybox" >&2
@@ -302,8 +297,6 @@ if [ "$root_profile" = fedora ]; then
 				"$staging/lib/firmware/updates/ath11k/WCN6855/$wlan_revision/$wlan_name"
 		done
 	done
-	install -D -m 0644 "$audio_topology" \
-		"$staging/lib/firmware/qcom/sm8450/Xiaomi-Pad-6-Pro-tplg.bin"
 fi
 
 # cfg80211 is built in and requests its signed regulatory database while still

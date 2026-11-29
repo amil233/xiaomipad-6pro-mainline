@@ -23,6 +23,7 @@ tree=${TREE:-"$project_root/tools/local/fedora-kde-mobile-45-arm64/rootfs"}
 pkg_name=liuqin-device
 version=1.0
 stage_rel=/usr/lib/firmware
+audio_topology=${AUDIO_TOPOLOGY:-}
 
 die() { printf 'build-liuqin-device-rpm: %s\n' "$*" >&2; exit 1; }
 say() { printf 'build-liuqin-device-rpm: %s\n' "$*"; }
@@ -47,6 +48,8 @@ build_rpm() {
 	[ -d "$firmware" ] || die "no firmware tree: $firmware"
 	[ -f "$wlan/hw2.0/board-2.bin" ] || die "no WLAN tuple: $wlan"
 	[ -f "$ucm/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf" ] || die "no UCM2 config: $ucm"
+	[ -n "$audio_topology" ] || die "set AUDIO_TOPOLOGY to the built AudioReach topology"
+	[ -f "$audio_topology" ] || die "no AudioReach topology: $audio_topology"
 
 	stage=$out_dir/stage
 	# 只清自己这次的中间产物：OUT 目录里可能还有别的包。
@@ -54,11 +57,19 @@ build_rpm() {
 	rm -f "$out_dir/$pkg_name-"*.aarch64.rpm
 	mkdir -p "$stage/usr/lib/firmware/updates/ath11k/WCN6855/hw2.0" \
 		"$stage/usr/lib/firmware/updates/ath11k/WCN6855/hw2.1" \
+		"$stage/usr/lib/firmware/qcom/sm8450" \
 		"$stage/usr/share/alsa/ucm2/conf.d/sm8450" \
 		"$stage/usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro"
 
 	say 'staging firmware'
 	cp -a "$firmware/." "$stage/usr/lib/firmware/"
+
+	# The AudioReach topology is built from device/audio-topology/liuqin-speakers.m4.
+	# It lives on the persistent root with the rest of the firmware: the card
+	# probes long after switch_root, and the stage-1 initramfs is gone by then.
+	say 'staging the AudioReach topology'
+	install -m 0644 "$audio_topology" \
+		"$stage/usr/lib/firmware/qcom/sm8450/Xiaomi-Pad-6-Pro-tplg.bin"
 
 	say 'staging WLAN board data'
 	for revision in hw2.0 hw2.1; do
@@ -158,6 +169,7 @@ check_tree() {
 		/etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.0/board-2.bin \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.1/board-2.bin \
+		/usr/lib/firmware/qcom/sm8450/Xiaomi-Pad-6-Pro-tplg.bin \
 		/usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf \
 		/usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf; do
 		[ -f "$tree$path" ] || die "missing in the tree: $path"
