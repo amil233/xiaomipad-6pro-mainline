@@ -152,10 +152,12 @@ permissive、离线创建 `fastrpc` 账户、铺传感器 ROM 数据与软链、
 一次启动 54 次拒绝）。补丁里自带测试文件还需要跟着维护 `main`，删掉后补丁只触碰
 `hexagonrpcd/`。
 
-### `device/configs/liuqin-fedora.config` + `kernel/source.json`
+### `device/configs/`（已删除）+ `kernel/source.json`
 
-**为什么**：arm64 默认配置里没有 SELinux，而 Fedora 的 systemd 与服务假定它存在；
-`source.json` 把分支指向 `liuqin-7.3-fedora` 并把这个碎片加进列表。
+**为什么**：内核改由 kernel-ark 的 `fedora-7.3` 线构建，SELinux、PSI、nftables
+这些 Fedora 基础项由它的配置层提供，不再需要集成仓的碎片。`source.json` 现在
+指向 kernel-ark 分支和 dtb，配置碎片列表已删除；旧的 Ubuntu 线碎片只留在 git
+历史里，见 `device/configs/README.md`。
 
 ### `.github/workflows/fedora-rootfs.yml`
 

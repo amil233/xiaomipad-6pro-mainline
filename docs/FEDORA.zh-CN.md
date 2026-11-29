@@ -14,7 +14,7 @@ Ubuntu 那条线上会把已经能用的文档和流程搅乱，也没法对比�
 
 | 仓库 | 分支 | 干什么 |
 |---|---|---|
-| 内核仓 `linux-sm8450-liuqin` | `liuqin-7.3-fedora` | 内核代码和驱动与 `liuqin-7.3` 完全一样；这个分支只是让 CI 也在这里构建，将来内核侧的 Fedora 改动也只落在这里 |
+| 内核仓 kernel-ark | `liuqin-fedora` | 从官方 `fedora-7.3` 快照而来，设备提交和迁移记录在它的 `liuqin-migration.md` / `rebase-notes.txt` |
 | 集成仓 `xiaomipad-6pro-mainline` | `liuqin-installer-fedora` | 取 Fedora 的根、把内核和设备文件打成 RPM、装配镜像、新的 workflow |
 
 ## 哪些东西不变
@@ -143,11 +143,12 @@ boot.img。
 
 ## 现在做到哪里
 
-- 分支已建好。内核分支多了一条 CI 触发规则（`liuqin-7.3-fedora` 也会构建），
-  并且构建时会去取集成仓的 `liuqin-installer-fedora` 分支，这样用到的是这份
-  配置（带 SELinux），不会取到 Ubuntu 线那份。
-- 内核的 SELinux 开关写进了 `device/configs/liuqin-fedora.config`，并且加进了
-  `kernel/source.json` 的配置列表，所以这个分支构建出来的内核带 SELinux。
+- 内核改由 kernel-ark 的 `liuqin-fedora` 分支构建（从官方 `fedora-7.3` 快照
+  而来，设备提交见该仓的 `liuqin-migration.md`），集成仓通过 `PAT_GET_KERNEL`
+  取产物。
+- SELinux、PSI、nftables 这些 Fedora 基础项由内核仓的 Fedora 配置层提供；
+  设备的启动项和模块裁剪在 `redhat/configs/custom-overrides/`，集成仓不再维护
+  配置碎片。
 - **第 1 步已跑通**（workflow 15 分钟）：Fedora 45 KDE Mobile 的根 6107 MiB、
   139,950 个文件、1719 个包；`plasma-mobile 6.8.1`、`plasma-workspace 6.8.1`、
   `plasma-setup 6.8.1`、`selinux-policy-targeted 45.23`、`systemd 262` 都在；

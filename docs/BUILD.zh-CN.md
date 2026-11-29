@@ -18,19 +18,21 @@ artifact 解开后是平铺的一层（没有 `upload/` 之类的子目录），
 
 ## 2. 内核 CI
 
-内核仓 `liuqin-7.3-fedora` 分支一推就会构建（跑集成仓的
-`.github/actions/kernel`），产物是 `liuqin-kernel-<commit>/`，里面
-`kernel/` 有 Image、dtb、`.config`、`build-info.json`，`kernel-modules/` 有
-`modules.tar`、`kernel.release`、`modules.manifest`。
+内核仓 kernel-ark 的 `liuqin-fedora` 分支（从官方 `fedora-7.3` 快照而来）一推
+就会构建（跑它自己的 `.github/workflows/liuqin.yml`），产物是
+`liuqin-kernel-<commit>/`，里面 `kernel/` 有 Image、dtb、`.config`、
+`build-info.json`，`kernel-modules/` 有 `modules.tar`、`kernel.release`、
+`modules.manifest`。
 
-内核代码和 `liuqin-7.3` 分支完全一样；区别只在这个分支会去取集成仓的
-`liuqin-installer-fedora` 分支，用那份配置（带 SELinux）。
+配置不走集成仓：设备选项和模块裁剪都在内核仓的
+`redhat/configs/custom-overrides/` 里，由 `build_configs.sh` 按 Fedora 的层序
+合并。集成仓只负责取产物。
 
 ## 3. 镜像 CI（`fedora-rootfs` 工作流）
 
 手动触发（`workflow_dispatch`）或推送到 `liuqin-installer-fedora` 且改动了
-`tools/` 下的相关脚本、`initramfs/init`、`device/configs/liuqin-fedora.config`、
-工作流本身时触发。它分七段：
+`tools/` 下的相关脚本、`initramfs/init`、`device/audio-topology/**`、
+`kernel/source.json`、工作流本身时触发。它分七段：
 
 1. **下 ISO**：从 `dl.fedoraproject.org` 取
    `Fedora-KDE-Mobile-Live-45-1.4.aarch64.iso`，按官方 `CHECKSUM` 核对；
@@ -79,7 +81,7 @@ rootfs 不动。反过来，动了树的任何内容（固件、桌面、包）�
 
 | 输入 | 来源 |
 |---|---|
-| 内核产物 | 内核仓 `liuqin-7.3-fedora` 的 CI |
+| 内核产物 | kernel-ark `liuqin-fedora` 的 CI |
 | Fedora Live ISO | `dl.fedoraproject.org`，官方 `CHECKSUM` 核对 |
 | 固件池、WLAN tuple、ABL 分析 | 仓库里跟踪的 `device/firmware-pool`、`device/wlan-tuple`、`device/abl-analysis` |
 | 音频拓扑源码 | `device/audio-topology/upstream` |
