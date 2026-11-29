@@ -37,6 +37,7 @@ on|off)
         exit 1
     fi
     echo 'Rescue enabled: 192.168.7.2:2323 (unauthenticated root access).'
+    echo 'Host side: DHCP 192.168.7.10-19, or set 192.168.7.1/24 by hand.'
     ;;
 status)
     if [ -e "$marker" ]; then

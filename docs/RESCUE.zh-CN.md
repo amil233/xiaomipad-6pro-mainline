@@ -102,6 +102,11 @@ Fedora 的 NetworkManager 默认会接管新出现的以太网口，并按 DHCP 
 镜像里已经用 `/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf` 把 `usb0`
 设成 unmanaged，救援脚本再把接口挂进 firewalld 的 `trusted` zone。
 
+如果主机那块网卡是 `169.254.x.x`（Windows 的自动专用地址），说明 DHCP 没成：
+先在平板上 `pgrep -a udhcpd`，再在**主机**上给那张网卡配静态地址
+`192.168.7.1/255.255.255.0`、网关留空，然后 `ping 192.168.7.2`。
+不要把 `192.168.7.1` 也加到平板上——两端同地址会互相抢 ARP。
+
 在还没刷入这一版的机器上，可以手工验证/恢复：
 
 ```sh

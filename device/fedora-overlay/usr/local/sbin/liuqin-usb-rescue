@@ -138,6 +138,14 @@ option subnet 255.255.255.0
 EOF
 	: >"$state/leases"
 	$BB udhcpd "$state/udhcpd.conf"
+	# busybox udhcpd 会先 fork 再干活的：父进程退出 0 不代表服务活着。
+	# DHCP 只是方便主机拿地址，挂了不影响 telnet，但要让操作者知道该
+	# 在主机上手工配 192.168.7.1/24。
+	if $BB pidof udhcpd >/dev/null 2>&1; then
+		printf 'liuqin-usb-rescue: udhcpd is serving 192.168.7.10-19 on usb0\n'
+	else
+		warn 'udhcpd is not running; set 192.168.7.1/24 on the host adapter by hand'
+	fi
 	$BB telnetd -b 192.168.7.2:2323 -l /usr/local/bin/liuqin-shell
 
 	# 监听套接字绑在 192.168.7.2 上并不等于这个地址还在接口上：地址被谁
