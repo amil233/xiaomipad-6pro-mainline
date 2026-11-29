@@ -120,6 +120,11 @@ build_rpm() {
 	mkdir -p "$stage/etc/NetworkManager/conf.d"
 	cp "$overlay/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf" \
 		"$stage/etc/NetworkManager/conf.d/"
+	# Fedora 的 grub2 有个用户级单元每会话给 grubenv 打 boot_success；这台
+	# 机器没有 GRUB，它会失败并在会话日志里留红字。drop-in 让它跳过。
+	mkdir -p "$stage/etc/systemd/user/grub-boot-success.service.d"
+	cp "$overlay/etc/systemd/user/grub-boot-success.service.d/10-liuqin.conf" \
+		"$stage/etc/systemd/user/grub-boot-success.service.d/"
 	cp "$overlay/etc/udev/rules.d/80-liuqin-fastrpc.rules" "$stage/etc/udev/rules.d/"
 	chmod 0755 "$stage/usr/local/bin/liuqin-shell" "$stage/usr/local/bin/busybox" \
 		"$stage/usr/local/sbin/liuqin-rescue" "$stage/usr/local/sbin/liuqin-usb-rescue"
@@ -161,6 +166,7 @@ cp -a $stage/. %{buildroot}/
 /etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service
 /etc/systemd/system/rmtfs.service.d/10-liuqin.conf
 /etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf
+/etc/systemd/user/grub-boot-success.service.d/10-liuqin.conf
 EOF
 
 	say "building $pkg_name-$version-1.aarch64.rpm"
@@ -226,6 +232,7 @@ check_tree() {
 		/etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service \
 		/etc/systemd/system/rmtfs.service.d/10-liuqin.conf \
 		/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf \
+		/etc/systemd/user/grub-boot-success.service.d/10-liuqin.conf \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.0/board-2.bin \
 		/usr/lib/firmware/updates/ath11k/WCN6855/hw2.1/board-2.bin \
 		/usr/lib/firmware/novatek/liuqin/novatek_nt36532_m81_fw_tm.bin \

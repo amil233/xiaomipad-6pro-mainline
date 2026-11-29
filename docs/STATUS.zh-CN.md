@@ -139,6 +139,8 @@ ip link show wlp1s0 | grep ether     # 记下地址，重启，再看一次
 | `liuqin-ssc-sample-gate.service` 失败 | 没跑 provision 时 registry 和传感器校准不在，SSC 里没有加速度计，gate 按设计失败。已加条件：registry 不在时**跳过**（不是失败）；`sudo liuqin-provision` + 重启后回来 |
 | `liuqin-rescue on` 显示 enabled 但 PuTTY 超时 | NetworkManager 会接管 `usb0`，从我们自己的 `udhcpd` 拿到 192.168.7.10 的租约后把 192.168.7.2 换掉，监听还在、地址没了，主机侧就是超时。已把 `usb0` 设成 unmanaged（`/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf`），并把接口挂进 firewalld 的 trusted zone |
 | 刷完机无法把文件送进平板 | `provision-liuqin-from-persist.sh` 已随 `liuqin-device` 装成 `/usr/local/sbin/liuqin-provision`，设备上直接 `sudo liuqin-provision`，不需要从刷机主机拷 |
+| 登录时一条红字 `grub-boot-success.service` | Fedora 的 grub2 有个用户级单元，每会话给 grubenv 打 boot_success；本机没有 GRUB（ABL 直启，根里没有 `/boot`），它必然失败。已用 drop-in 按 `grubenv` 是否存在跳过 |
+| 会话日志里 `org_kde_powerdevil` 打不开 `/dev/i2c-*`（EACCES） | Plasma 的电源面板用 DDC/CI 探测外接显示器，普通用户没有 i2c 设备权限。只影响外接屏亮度探测，不影响内置屏，暂不处理 |
 | 无 `/etc/fstab` | 根由 initramfs 挂好，systemd 不需要 fstab；确认没有服务因此报错 |
 | 内核升代 | 现在跟主线 7.3；Fedora 45 自带的也是 7.3.6，同代 |
 
