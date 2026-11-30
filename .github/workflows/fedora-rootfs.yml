@@ -199,21 +199,27 @@ jobs:
       - name: Pack the flashable set
         run: |
           set -euo pipefail
-          # 只打两个可刷文件，各自一个 7z：下面用 archive: false 原样上传，下载页
-          # 上就是 boot.7z 和 rootfs.7z 两个文件，不会再被压成一个大 zip，也不会
-          # 混进报告、清单、RPM 这些不刷的东西（它们走另一个 artifact）。
+          # 只打两个可刷的包，各自一个 7z：下面用 archive: false 原样上传，下载页
+          # 上就是 boot.7z 和 rootfs.7z，不会再被压成一个大 zip，也不会混进报告、
+          # 清单这些不刷的东西（它们走另一个 artifact）。
           sudo install -d -o "$(id -u)" -g "$(id -g)" project/out/artifact
           sudo sh -c "cd '$PWD/project/out/image' && img2simg rootfs.img rootfs.simg"
           sudo install -m 0644 project/out/boot/boot-liuqin-native.img \
                   project/out/artifact/boot.img
           sudo install -m 0644 project/out/image/rootfs.simg \
                   project/out/artifact/rootfs.simg
+          # boot.7z 里连内核 RPM 一起给：只换内核时 stage 1 会比对 boot.img 钉住
+          # 的 release 和根里 /usr/share/liuqin/kernel.release（由这个包写入），
+          # 所以必须先装包再刷 boot_a。包放在一起，下载一个就能走完这条路径。
+          sudo install -m 0644 project/out/fedora-rpm/kernel-liuqin-*.aarch64.rpm \
+                  project/out/artifact/
           # 单文件固实块；-mx=5 对这两种镜像与 -mx=9 压缩率相同，速度快一倍。
           sudo sh -c "cd '$PWD/project/out/artifact' && \
-            7z a -t7z -mx=5 -ms=on boot.7z boot.img"
+            7z a -t7z -mx=5 -ms=on boot.7z boot.img kernel-liuqin-*.aarch64.rpm"
           sudo sh -c "cd '$PWD/project/out/artifact' && \
             7z a -t7z -mx=5 -ms=on rootfs.7z rootfs.simg"
-          sudo rm -f project/out/artifact/boot.img project/out/artifact/rootfs.simg
+          sudo rm -f project/out/artifact/boot.img project/out/artifact/rootfs.simg \
+                  project/out/artifact/kernel-liuqin-*.aarch64.rpm
           sudo sh -c "cd '$PWD/project/out/artifact' && \
             sha256sum boot.7z rootfs.7z > SHA256SUMS"
           sudo chown -R "$(id -u):$(id -g)" project/out/artifact
@@ -266,7 +272,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           path: |
-            project/out/fedora-rpm/*.aarch64.rpm
             project/out/fedora-device/*.aarch64.rpm
             project/out/fedora-sensors/*.aarch64.rpm
             project/out/artifact/SHA256SUMS

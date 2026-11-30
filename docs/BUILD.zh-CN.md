@@ -11,14 +11,14 @@
 
 | artifact | 内容 |
 |---|---|
-| `boot.7z` | 内核 Image + 设备树 + initramfs + ABL overlay，补零到 192 MiB |
+| `boot.7z` | 内核 Image + 设备树 + initramfs + ABL overlay（补零到 192 MiB），外加这次构建的 `kernel-liuqin-*.aarch64.rpm`：只换内核时 stage 1 要拿包写下的 `kernel.release` 和 boot.img 里钉的值比对 |
 | `rootfs.7z` | `rootfs.img` 的 Android sparse 形式（`rootfs.simg`） |
-| `liuqin-files-<sha>` | `kernel-liuqin-*.aarch64.rpm` 等三个 RPM、`SHA256SUMS`（对两个 7z）、`fedora-report.txt`、`native-root.hashes.gz`、`rootfs.manifest.gz`、`liuqin-firstboot.cpio.gz`、`native-boot.identity` |
+| `liuqin-files-<sha>` | `liuqin-device`、`liuqin-sensors` 两个 RPM、`SHA256SUMS`（对两个 7z）、`fedora-report.txt`、`native-root.hashes.gz`、`rootfs.manifest.gz`、`liuqin-firstboot.cpio.gz`、`native-boot.identity` |
 
 `native-root.hashes.gz` 是装配前那棵树的逐文件哈希（`sha256  /绝对路径`），
-`rootfs.manifest.gz` 是同一棵树的类型、权限、属主、路径。三个 RPM 里
-`kernel-liuqin-*` 用于只换内核时在系统里升级，`liuqin-device-*` 和
-`liuqin-sensors-*` 是设备载荷与传感器栈。
+`rootfs.manifest.gz` 是同一棵树的类型、权限、属主、路径。`kernel-liuqin-*` 放在
+`boot.7z` 里（升级内核要先装它再刷 boot_a）；`liuqin-device-*` 和 `liuqin-sensors-*`
+是设备载荷与传感器栈，留在第三个 artifact。
 
 ## 2. 内核 CI
 

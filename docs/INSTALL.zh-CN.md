@@ -30,10 +30,12 @@ boot.img 里钉着这次构建的内核版本号，启动时和根里的 `kernel
 
 ```
 boot.7z                 boot.img（内核、设备树、initramfs、ABL overlay）
+                        + kernel-liuqin-<版本>.aarch64.rpm（见第 3 节）
 rootfs.7z               rootfs.simg（整个根，Android sparse 格式）
-liuqin-files-<sha>/     三个 RPM、SHA256SUMS、fedora-report.txt、
-                        rootfs.manifest.gz、native-root.hashes.gz、
-                        liuqin-firstboot.cpio.gz、native-boot.identity
+liuqin-files-<sha>/     liuqin-device、liuqin-sensors 两个 RPM、SHA256SUMS、
+                        fedora-report.txt、rootfs.manifest.gz、
+                        native-root.hashes.gz、liuqin-firstboot.cpio.gz、
+                        native-boot.identity
 ```
 
 前两个用 `archive: false` 直传：artifact 名就是文件名（这版 upload-artifact 在该
@@ -97,18 +99,30 @@ sudo mount -o rw /dev/disk/by-partlabel/persist /mnt && sudo umount /mnt
 
 ## 3. 只更新内核
 
-1. 用新的内核产物重新装配 boot.img（`fedora-rootfs` 工作流的第 5 步，或本地
-   `tools/build-liuqin-fedora-boot.sh`）；
-2. 平板上下载并安装新的 `kernel-liuqin-*.aarch64.rpm`：
+`boot.7z` 里同时带着 `boot.img` 和这次构建的 `kernel-liuqin` RPM，所以这条路只需
+要下载它一个。
+
+**顺序不能反**：stage 1 会拿 boot.img 里钉住的 release 和根里的
+`/usr/share/liuqin/kernel.release`（由这个 RPM 写入）比对，不一致就停在救援 shell。
+所以先装包（在旧内核上装新的模块完全没问题），再刷 boot_a：
+
+1. 平板上解开 `boot.7z`，装里面的内核包：
 
    ```sh
-   sudo dnf install ./kernel-liuqin-7.3.6-0.1.g<commit>.aarch64.rpm
+   sudo dnf install --nogpgcheck ./kernel-liuqin-7.3.6-0.1.g<commit>.aarch64.rpm
    ```
 
-   包是本地打的、没有签名，`dnf` 需要用 `--nogpgcheck`。
-3. 关机进 fastboot，`fastboot flash boot_a boot.img`，重启。
+   包是本地打的、没有签名，所以要 `--nogpgcheck`。
+
+2. 关机进 fastboot，`fastboot flash boot_a boot.img`，重启。
 
 这条路不碰 `userdata`，数据保留。
+
+如果顺序弄反了（只刷了 boot.img 没装包），系统会停在 stage 1 的救援 shell：屏幕
+上是 BusyBox，UFS 全部只读；接了 USB 的话还有 `telnet 192.168.7.2 2323`
+（stage 1 的开关是 UFS 只读校验，不是 `/etc/liuqin-rescue-enabled` 那个；见
+[`RESCUE.zh-CN.md`](RESCUE.zh-CN.md)）。两种补救办法：从救援 shell 里重刷旧的
+boot.img，或者进 fastboot 把 `rootfs.7z` 一起刷回去。
 
 ## 4. 更新用户态
 
