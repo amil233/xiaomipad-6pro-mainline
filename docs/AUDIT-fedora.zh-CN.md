@@ -163,8 +163,9 @@ permissive、离线创建 `fastrpc` 账户、铺传感器 ROM 数据与软链、
 
 **为什么这样组织**：一条 job 是因为 6 GiB 的树放在 runner 本地，不需要用 artifact
 在两个 job 之间搬运；取根与镜像装配需要 loop 挂载和 root，留在宿主机；RPM 相关全部
-进容器。产物统一进 `project/out/artifact` 并打成 7z 固实分卷，因为 7-Zip 能直接打开
-第一卷、且 LZMA2 比 gzip 压得更小（1.71 GB 对 2.25 GiB）。
+进容器。产物统一进 `project/out/artifact`，两个可刷文件各自打成单文件 7z 并用
+`archive: false` 上传（LZMA2 比 gzip 小得多，服务端不再二次压缩），RPM 与报告
+留在单独的 artifact 里。
 
 ## 三、`device/fedora-overlay` 里的每个文件
 

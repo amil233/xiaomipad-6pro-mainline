@@ -199,20 +199,23 @@ jobs:
       - name: Pack the flashable set
         run: |
           set -euo pipefail
-          # 所有要交出去的东西先收进一个目录，再整目录进 7z：固实压缩、按 1900 MiB
-          # 分卷，产物就是 liuqin-fedora.7z.001/.002/…，7-Zip 直接能打开第一份。
-          sudo install -d -o "$(id -u)" -g "$(id -g)" project/out/stage7z project/out/artifact
+          # 只打两个可刷文件，各自一个 7z：下面用 archive: false 原样上传，下载页
+          # 上就是 boot.7z 和 rootfs.7z 两个文件，不会再被压成一个大 zip，也不会
+          # 混进报告、清单、RPM 这些不刷的东西（它们走另一个 artifact）。
+          sudo install -d -o "$(id -u)" -g "$(id -g)" project/out/artifact
           sudo sh -c "cd '$PWD/project/out/image' && img2simg rootfs.img rootfs.simg"
-          sudo cp project/out/image/rootfs.simg project/out/stage7z/
-          sudo cp project/out/boot/boot-liuqin-native.img project/out/stage7z/boot.img
-          sudo cp project/out/fedora-rpm/*.aarch64.rpm \
-                  project/out/fedora-device/*.aarch64.rpm \
-                  project/out/fedora-sensors/*.aarch64.rpm project/out/stage7z/
-          sudo sh -c "cd '$PWD/project/out/stage7z' && sha256sum * > SHA256SUMS"
-          sudo sh -c "cd '$PWD/project/out/stage7z' && \
-            7z a -t7z -mx=5 -ms=on -v1900m '$PWD/project/out/artifact/liuqin-fedora.7z' ."
-          sudo sh -c "cd '$PWD/project/out/artifact' && sha256sum liuqin-fedora.7z.* > SHA256SUMS"
-          sudo rm -rf project/out/stage7z
+          sudo install -m 0644 project/out/boot/boot-liuqin-native.img \
+                  project/out/artifact/boot.img
+          sudo install -m 0644 project/out/image/rootfs.simg \
+                  project/out/artifact/rootfs.simg
+          # 单文件固实块；-mx=5 对这两种镜像与 -mx=9 压缩率相同，速度快一倍。
+          sudo sh -c "cd '$PWD/project/out/artifact' && \
+            7z a -t7z -mx=5 -ms=on boot.7z boot.img"
+          sudo sh -c "cd '$PWD/project/out/artifact' && \
+            7z a -t7z -mx=5 -ms=on rootfs.7z rootfs.simg"
+          sudo rm -f project/out/artifact/boot.img project/out/artifact/rootfs.simg
+          sudo sh -c "cd '$PWD/project/out/artifact' && \
+            sha256sum boot.7z rootfs.7z > SHA256SUMS"
           sudo chown -R "$(id -u):$(id -g)" project/out/artifact
           ls -lh project/out/artifact
 
@@ -235,13 +238,38 @@ jobs:
           ls -lh project/out
           df -h /
 
-      - uses: actions/upload-artifact@v4
+      # v7 的 archive: false 是“单文件直传”：服务端不再二次压缩，但 name 参数被
+      # 忽略，artifact 名就是上传的文件名。所以下面不写 name，下载页上就是
+      # boot.7z 和 rootfs.7z；构建标识看 liuqin-files 里的 SHA256SUMS / 报告。
+      - name: Upload boot.img
+        uses: actions/upload-artifact@v7
         with:
-          name: liuqin-fedora-base-${{ github.sha }}
+          path: project/out/artifact/boot.7z
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload rootfs.simg
+        uses: actions/upload-artifact@v7
+        with:
+          path: project/out/artifact/rootfs.7z
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+      # 不刷的东西（RPM、校验和、报告、清单）留在第三个 artifact 里，这一个仍是
+      # 普通 zip：里面本来就是一堆小文件，单独压缩没有收益。
+      - name: Upload the RPMs, checksums and reports
+        uses: actions/upload-artifact@v7
+        with:
+          name: liuqin-files-${{ github.sha }}
           if-no-files-found: error
           compression-level: 0
           path: |
-            project/out/artifact/*
+            project/out/fedora-rpm/*.aarch64.rpm
+            project/out/fedora-device/*.aarch64.rpm
+            project/out/fedora-sensors/*.aarch64.rpm
+            project/out/artifact/SHA256SUMS
             project/out/fedora-report.txt
             project/out/rootfs.manifest.gz
             project/out/native-root.hashes.gz

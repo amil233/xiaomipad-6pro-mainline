@@ -5,16 +5,20 @@
 
 ## 1. 产物清单
 
-artifact 解开后是平铺的一层（没有 `upload/` 之类的子目录），文件名直接可用。
+产物按用途分成三个 artifact。可刷的两个各自是一个 7z，用 `archive: false`
+直传（单文件、服务端不再二次压缩；这版 action 在该模式下忽略 `name`，artifact
+名即文件名）：
 
-| 产物 | 内容 |
+| artifact | 内容 |
 |---|---|
-| `boot.img` | 内核 Image + 设备树 + initramfs + ABL overlay，补零到 192 MiB |
-| `liuqin-fedora.7z.001…` | 固实 7z 分卷（每卷 1900 MiB）：`rootfs.simg`、`boot.img`、三个 RPM、包内 `SHA256SUMS` |
-| `SHA256SUMS` | 上面每个分卷的哈希 |
-| `native-root.hashes.gz` | 装配前那棵树的逐文件哈希（`sha256  /绝对路径`） |
-| `rootfs.manifest.gz` | 同一棵树的类型、权限、属主、路径 |
-| `kernel-liuqin-*.aarch64.rpm` | 内核模块包，用于只换内核时在系统里升级 |
+| `boot.7z` | 内核 Image + 设备树 + initramfs + ABL overlay，补零到 192 MiB |
+| `rootfs.7z` | `rootfs.img` 的 Android sparse 形式（`rootfs.simg`） |
+| `liuqin-files-<sha>` | `kernel-liuqin-*.aarch64.rpm` 等三个 RPM、`SHA256SUMS`（对两个 7z）、`fedora-report.txt`、`native-root.hashes.gz`、`rootfs.manifest.gz`、`liuqin-firstboot.cpio.gz`、`native-boot.identity` |
+
+`native-root.hashes.gz` 是装配前那棵树的逐文件哈希（`sha256  /绝对路径`），
+`rootfs.manifest.gz` 是同一棵树的类型、权限、属主、路径。三个 RPM 里
+`kernel-liuqin-*` 用于只换内核时在系统里升级，`liuqin-device-*` 和
+`liuqin-sensors-*` 是设备载荷与传感器栈。
 
 ## 2. 内核 CI
 
@@ -45,7 +49,8 @@ artifact 解开后是平铺的一层（没有 `upload/` 之类的子目录），
 5. **boot.img**：编扬声器拓扑，用内核产物 + ABL overlay + 新 initramfs 组装；
 6. **ext4 镜像**：树放进 `native-root/`，`mke2fs` 成卷标 `LIUQIN_ROOT` 的 ext4，
    过 `e2fsck`、卷标和 `debugfs` 检查；
-7. **打包**：`img2simg` → 7z 固实分卷（1900 MiB 一卷），连同报告和清单上传。
+7. **打包**：`img2simg` → `boot.7z` 和 `rootfs.7z`（各自单文件固实压缩），按
+   `archive: false` 分别上传；RPM、校验和、报告、清单走第三个 artifact。
 
 树整理完之后还有两步离线校验，都在 CI 上跑，失败就不出镜像：
 

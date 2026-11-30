@@ -133,7 +133,7 @@ meson/ninja 编，产物打成 `liuqin-sensors` RPM，内容包括：
    算过：装完后 `/usr/lib/modules/<版本>/modules.dep` 存在，现有的根目录检查
    （`systemd` 在、标记文件在、`kernel.release` 在）能通过。
 3. **装配成镜像。** 生成 ext4 的 `rootfs.img`、配套 `boot.img`、哈希清单，
-   打成 7z 分卷。
+   两个可刷文件各自打成一个 7z。
    算过：`e2fsck` 通过、卷标是 `LIUQIN_ROOT`、`rootfs.img` 里有 `native-root/`
    和内核模块。
 4. **第一次上机。** 刷 `boot_a` 和 `userdata`，进 Plasma Mobile，能建用户。
@@ -162,8 +162,8 @@ meson/ninja 编，产物打成 `liuqin-sensors` RPM，内容包括：
   树从 6107 MiB 降到 5377 MiB（Fedora 自带的内核包和 515 MiB 的 `/boot` 都清掉了）。
 - **第 3 步已跑通**：`tools/build-liuqin-fedora-rootfs.sh` 负责把树整理成能启动
   的根——写 `/etc/liuqin-native-root` 标记、清空 `machine-id`、SELinux 改成
-  permissive，并写出 `native-root.hashes`；CI 再出 boot.img、ext4 镜像和 7z
-  分卷。`kernel-liuqin` 包版本形如 `7.3.6-0.1.g<commit>`（RPM 的 Version/Release
+  permissive，并写出 `native-root.hashes`；CI 再出 boot.img、ext4 镜像和两个
+  7z（`boot.7z`、`rootfs.7z`）。`kernel-liuqin` 包版本形如 `7.3.6-0.1.g<commit>`（RPM 的 Version/Release
   里不能有 `-`，所以拆开写），真正的 `uname -r` 记在
   `Provides: kernel-uname-r`。装包前会先删掉 Fedora 自带的 `kernel*` 包和
   `/boot` 内容。

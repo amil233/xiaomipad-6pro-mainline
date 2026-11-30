@@ -26,28 +26,32 @@ boot.img 里钉着这次构建的内核版本号，启动时和根里的 `kernel
 
 ## 2. 第一次安装或重装
 
-产物是一个 7z 分卷包加一份校验文件：
+产物是三个 artifact，可刷的两个就是两个 7z 文件本身：
 
 ```
-liuqin-fedora.7z.001     1900 MiB 一卷
-liuqin-fedora.7z.002     ...
-SHA256SUMS              对上面每个分卷的哈希
-fedora-report.txt       这次构建的关键数字（单独放，不用解包就能看）
+boot.7z                 boot.img（内核、设备树、initramfs、ABL overlay）
+rootfs.7z               rootfs.simg（整个根，Android sparse 格式）
+liuqin-files-<sha>/     三个 RPM、SHA256SUMS、fedora-report.txt、
+                        rootfs.manifest.gz、native-root.hashes.gz、
+                        liuqin-firstboot.cpio.gz、native-boot.identity
 ```
 
-包里是所有要刷的东西：`rootfs.simg`、`boot.img`、三个 RPM、包内 `SHA256SUMS`
-（对包内文件）。7-Zip 会自动校验包内 CRC，解压出来就是可用的文件。
+前两个用 `archive: false` 直传：artifact 名就是文件名（这版 upload-artifact 在该
+模式下忽略 `name`），服务端不再压第二层，下载下来解开就是可刷的文件。`SHA256SUMS`
+在 `liuqin-files` 里，校验的就是这两个 7z；7-Zip 解压时还会验包内 CRC。哪个构建
+看 `liuqin-files` 里的 `fedora-report.txt`。
 
 **Windows（PowerShell）**：
 
 ```powershell
-# 先核对分卷：逐个和 SHA256SUMS 里的值比
-Get-ChildItem liuqin-fedora.7z.* | ForEach-Object {
-  "$($_.Name) $((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())"
+# 先核对两个 7z：SHA256SUMS 从 liuqin-files 里取
+Get-Content SHA256SUMS | ForEach-Object {
+  $h, $f = $_ -split '\s+', 2
+  "$f $((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())"
 }
 
-# 只指定第一卷，7-Zip 会自己找其余卷
-7z x liuqin-fedora.7z.001
+7z x boot.7z
+7z x rootfs.7z
 
 fastboot flash boot_a   boot.img
 fastboot flash userdata rootfs.simg
@@ -57,8 +61,10 @@ fastboot reboot
 **Linux / macOS**：
 
 ```sh
-sha256sum -c SHA256SUMS
-7z x liuqin-fedora.7z.001
+sha256sum -c SHA256SUMS      # SHA256SUMS 从 liuqin-files 里取
+
+7z x boot.7z
+7z x rootfs.7z
 
 fastboot flash boot_a   boot.img
 fastboot flash userdata rootfs.simg
@@ -110,8 +116,8 @@ sudo mount -o rw /dev/disk/by-partlabel/persist /mnt && sudo umount /mnt
 rootfs 一起换：
 
 1. 备份 `/home`；
-2. 跑工作流，下载新的 artifact；
-3. 按第 2 节合并、解开、刷 `boot_a` 和 `userdata`；
+2. 跑工作流，下载新的 `boot.7z` 和 `rootfs.7z`（以及 `liuqin-files-*` 里的校验和）；
+3. 按第 2 节解开、刷 `boot_a` 和 `userdata`；
 4. 重启后按第 2 节做一次校准导入，再把 `/home` 放回去。
 
 ## 4.5 设备载荷这批要验证的清单（2026-11-27 已刷）
