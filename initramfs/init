@@ -669,10 +669,13 @@ fi
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
-mkdir -p /dev/pts /run /sys/kernel/config /sys/fs/pstore
+mkdir -p /dev/pts /run /sys/kernel/config /sys/kernel/debug /sys/fs/pstore
 mount -t devpts devpts /dev/pts
 mount -t tmpfs tmpfs /run
 mount -t configfs configfs /sys/kernel/config
+# dwc3 exposes its "mode" knob through debugfs; that file is the only way to
+# pick the peripheral role before the ADSP (and therefore UCSI) is running.
+mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null || true
 mount -t pstore pstore /sys/fs/pstore 2>/dev/null || true
 
 hostname liuqin-firstboot
@@ -774,31 +777,66 @@ echo 02:00:00:00:07:01 >"$gadget/functions/$function_name/host_addr"
 ln -s "$gadget/functions/$function_name" "$gadget/configs/c.1/$function_name"
 
 udc_name=
-for udc_path in /sys/class/udc/*; do
-	[ -e "$udc_path" ] || continue
-	udc_name=$(basename "$udc_path")
-	break
-done
+stage1_udc_present() {
+	for udc_path in /sys/class/udc/*; do
+		[ -e "$udc_path" ] || continue
+		udc_name=$(basename "$udc_path")
+		return 0
+	done
+	return 1
+}
 
-# OTG dual-role wiring takes the port role from UCSI on the ADSP, which is not
-# running in this RAM image, so no role arrives and no UDC registers here.
-# The rescue channel is always the peripheral side; claim that role from the
-# switch explicitly.  UCSI takes the port back over after switch_root, so an
-# attached OTG host device still gets host mode in the booted desktop.
-if [ -z "$udc_name" ]; then
-	for role_path in /sys/class/usb_role/*/role; do
-		[ -w "$role_path" ] || continue
-		echo device >"$role_path" 2>/dev/null || true
+# The board defaults the port to host (role-switch-default-mode) so that a dock
+# the ADSP fails to describe cannot tear down all USB, and the real role only
+# arrives from UCSI once the ADSP is up.  Neither exists in this RAM image, so
+# dwc3 stays host and registers no UDC.  The rescue channel is always the
+# peripheral side: drive dwc3 directly through its debugfs "mode" knob, which
+# calls dwc3_set_mode() without consulting the connector.  The usb_role write
+# stays as a fallback for boards whose switch is PMIC-backed, and UCSI takes
+# the port back over after switch_root, so an attached host device still gets
+# host mode in the booted desktop.
+stage1_role_source=
+stage1_force_device_role() {
+	for mode_path in /sys/kernel/debug/usb/*/mode; do
+		[ -w "$mode_path" ] || continue
+		if echo device >"$mode_path" 2>/dev/null; then
+			stage1_role_source="dwc3 debugfs $mode_path"
+			[ "${1:-}" = quiet ] ||
+				log "requested the peripheral role through $mode_path"
+		fi
 	done
-	for attempt in 1 2 3 4 5; do
-		for udc_path in /sys/class/udc/*; do
-			[ -e "$udc_path" ] || continue
-			udc_name=$(basename "$udc_path")
-			break
+	if [ -z "$stage1_role_source" ]; then
+		for role_path in /sys/class/usb_role/*/role; do
+			[ -w "$role_path" ] || continue
+			if echo device >"$role_path" 2>/dev/null; then
+				stage1_role_source="usb_role $role_path"
+				[ "${1:-}" = quiet ] ||
+					log "requested the peripheral role through $role_path"
+			fi
 		done
-		[ -n "$udc_name" ] && break
+	fi
+	return 0
+}
+
+if stage1_udc_present; then
+	log "UDC $udc_name present; the port is already in peripheral mode"
+else
+	stage1_force_device_role
+	for attempt in 1 2 3 4 5 6 7 8 9 10; do
+		stage1_udc_present && break
 		sleep 1
+		# A request that raced dwc3's probe has to be repeated: the first
+		# write is queued before the controller finished initialising.
+		stage1_force_device_role quiet
 	done
+	if stage1_udc_present; then
+		log "UDC $udc_name registered after forcing the peripheral role" \
+			"(${stage1_role_source:-unknown control})"
+	else
+		log "critical: no UDC even after forcing the peripheral role" \
+			"(${stage1_role_source:-no writable role control, no dwc3 debugfs mode});" \
+			"stage-1 USB rescue is unavailable"
+	fi
 fi
 
 # boot_a/boot_b/persist are the partitions the installer host side needs before
@@ -813,72 +851,96 @@ fi
 storage_installer_required='boot_a boot_b persist'
 storage_installer_optional='userdata linux_root linux_home'
 
-start_stage1_telnet() {
-	if [ "$ufs_safe" = true ]; then
-		if [ -f "$storage_installer_marker" ]; then
-			mkdir -p "$storage_dev_root/disk/by-partlabel" || return 1
-			storage_installer_linked=
-			for label in $storage_installer_required $storage_installer_optional; do
-				target=
-				for info in "$storage_sys_block"/sd*/uevent; do
-					if "$BB" grep -qx "PARTNAME=$label" "$info"; then
-						[ -z "$target" ] || { log "duplicate installer partition: $label"; return 1; }
-						node=${info%/uevent}; node=${node##*/}
-						target=$storage_dev_root/$node
-					fi
-				done
-				if [ -z "$target" ]; then
-					case " $storage_installer_optional " in
-					*" $label "*) continue ;;
-					esac
-				fi
-				[ -n "$target" ] && storage_path_is_block "$target" &&
-					[ "$("$BB" blockdev --getro "$target")" = 1 ] || {
-						log "installer partition missing or writable: $label"; return 1;
-					}
-				ln -s "$target" "$storage_dev_root/disk/by-partlabel/$label" || return 1
-				case " $storage_installer_optional " in
-				*" $label "*) storage_installer_linked="$storage_installer_linked $label" ;;
-				esac
-			done
-			log "installer data partitions linked:${storage_installer_linked:- none}"
-		fi
-		log "development-only unauthenticated shell: telnet 192.168.7.2 2323"
-		telnetd -b 192.168.7.2:2323 -l /bin/sh
-	else
-		log "remote shell withheld; inspect the local console for UFS failures"
+# usb0 only becomes useful once it carries our address, and the interface can
+# appear after the gadget block below (slow host, late role change), so every
+# user of the channel goes through this instead of configuring it in one place.
+stage1_usb_iface_up() {
+	[ -e /sys/class/net/usb0 ] || return 1
+	ip link set usb0 up 2>/dev/null || true
+	case "$(ip address show dev usb0 2>/dev/null)" in
+	*192.168.7.2*) return 0 ;;
+	esac
+	ip address add 192.168.7.2/24 dev usb0 2>/dev/null || return 1
+	return 0
+}
+
+stage1_start_udhcpd() {
+	if [ -f /run/udhcpd.pid ] && [ -d "/proc/$(cat /run/udhcpd.pid)" ]; then
+		return 0
 	fi
+	# A host without administrator rights cannot assign a static address to
+	# the new USB interface, so hand one out. No router and no DNS option is
+	# offered, which keeps the host from routing anything through the tablet.
+	cat >/run/udhcpd.conf <<-EOF
+		start 192.168.7.10
+		end 192.168.7.19
+		interface usb0
+		lease_file /run/udhcpd.leases
+		pidfile /run/udhcpd.pid
+		max_leases 10
+		option subnet 255.255.255.0
+	EOF
+	: >/run/udhcpd.leases
+	udhcpd /run/udhcpd.conf 2>/dev/null
+}
+
+start_stage1_telnet() {
+	# Fail-closed first: no interface is configured while the remote shell is
+	# withheld, so a rejected boot never grows a usable network channel.
+	if [ "$ufs_safe" != true ]; then
+		log "remote shell withheld; inspect the local console for UFS failures"
+		return 1
+	fi
+	if ! stage1_usb_iface_up; then
+		log "warning: usb0 is not up; no stage-1 telnet shell can be offered"
+		return 1
+	fi
+	if [ -f "$storage_installer_marker" ]; then
+		mkdir -p "$storage_dev_root/disk/by-partlabel" || return 1
+		storage_installer_linked=
+		for label in $storage_installer_required $storage_installer_optional; do
+			target=
+			for info in "$storage_sys_block"/sd*/uevent; do
+				if "$BB" grep -qx "PARTNAME=$label" "$info"; then
+					[ -z "$target" ] || { log "duplicate installer partition: $label"; return 1; }
+					node=${info%/uevent}; node=${node##*/}
+					target=$storage_dev_root/$node
+				fi
+			done
+			if [ -z "$target" ]; then
+				case " $storage_installer_optional " in
+				*" $label "*) continue ;;
+				esac
+			fi
+			[ -n "$target" ] && storage_path_is_block "$target" &&
+				[ "$("$BB" blockdev --getro "$target")" = 1 ] || {
+					log "installer partition missing or writable: $label"; return 1;
+				}
+			ln -s "$target" "$storage_dev_root/disk/by-partlabel/$label" || return 1
+			case " $storage_installer_optional " in
+			*" $label "*) storage_installer_linked="$storage_installer_linked $label" ;;
+			esac
+		done
+		log "installer data partitions linked:${storage_installer_linked:- none}"
+	fi
+	stage1_start_udhcpd ||
+		log "warning: udhcpd did not start; the host must configure 192.168.7.1/24 itself"
+	log "development-only unauthenticated shell: telnet 192.168.7.2 2323"
+	telnetd -b 192.168.7.2:2323 -l /bin/sh
 }
 
 if [ -n "$udc_name" ]; then
-	echo "$udc_name" >"$gadget/UDC"
-	for attempt in 1 2 3 4 5; do
+	if echo "$udc_name" >"$gadget/UDC"; then
+		log "rescue gadget bound to $udc_name ($function_name)"
+	else
+		log "critical: could not bind $udc_name to the rescue gadget"
+	fi
+	for attempt in 1 2 3 4 5 6 7 8 9 10; do
 		[ -e /sys/class/net/usb0 ] && break
 		sleep 1
 	done
-	if [ -e /sys/class/net/usb0 ]; then
-		ip link set usb0 up
-		ip address add 192.168.7.2/24 dev usb0
+	if stage1_usb_iface_up; then
 		log "USB $function_name ready at 192.168.7.2/24"
-
-		# A host without administrator rights cannot assign a static address to
-		# the new USB interface, so hand one out. No router and no DNS option is
-		# offered, which keeps the host from routing anything through the tablet.
-		cat >/run/udhcpd.conf <<-EOF
-			start 192.168.7.10
-			end 192.168.7.19
-			interface usb0
-			lease_file /run/udhcpd.leases
-			pidfile /run/udhcpd.pid
-			max_leases 10
-			option subnet 255.255.255.0
-		EOF
-		: >/run/udhcpd.leases
-		if udhcpd /run/udhcpd.conf 2>/dev/null; then
-			log "udhcpd is serving 192.168.7.10-19 on usb0"
-		else
-			log "warning: udhcpd did not start; the host must configure 192.168.7.1/24 itself"
-		fi
 
 		if [ "$storage_mode" = persistent ]; then
 			log "persistent root probe precedes the development shell"
@@ -886,10 +948,11 @@ if [ -n "$udc_name" ]; then
 			start_stage1_telnet
 		fi
 	else
-		log "warning: UDC bound but usb0 did not appear"
+		log "critical: UDC $udc_name bound but usb0 never appeared;" \
+			"stage-1 USB rescue is unavailable"
 	fi
 else
-	log "warning: no UDC found; USB networking unavailable"
+	log "critical: no UDC; stage-1 USB rescue is unavailable"
 fi
 
 if [ "$storage_mode" = persistent ] && [ "$ufs_safe" = true ]; then

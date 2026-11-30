@@ -13,7 +13,28 @@ stage 1 的 initramfs 自带 BusyBox、USB 网卡和 **telnet**（不是 SSH）�
 
 停在准入拒绝时，日志里会有 `persistent root rejected: <原因>`。最常见的是
 `kernel release mismatch`：boot.img 里钉的内核版本和根里的 `kernel.release`
-不是同一次构建，也就是 boot.img 和 rootfs 没有一起刷。
+不是同一次构建，也就是 boot.img 和 rootfs 没有一起刷（只换内核时漏装了
+`kernel-liuqin` 包，install 那步会顺手写这个文件）。
+
+### 端口角色：stage 1 自己认领
+
+板级 DT 把 `role-switch-default-mode` 设成 `host`（防止 ADSP 认不出的 dock 把
+USB 全部拆掉），真正的角色要等 ADSP 上的 UCSI 起来才来。stage 1 没有 ADSP，
+所以 `init` 主动把 dwc3 掰到外设侧：
+
+- 首选 `/sys/kernel/debug/usb/<device>/mode`（dwc3 的 debugfs 开关，直接调
+  `dwc3_set_mode()`，不经过连接器，也不需要 ADSP）；
+- 退一步写 `/sys/class/usb_role/*/role`（开关由 PMIC 提供时也能用）；
+- 每写一次失败或 UDC 还没出现就隔一秒重试，最多十次。
+
+控制台相应会打印 `requested the peripheral role through ...`、
+`UDC ... registered after forcing the peripheral role (...)` 或
+`critical: no UDC even after forcing the peripheral role (...)`。
+最后这句通常意味着内核里没有 `CONFIG_USB_DWC3_DUAL_ROLE`（debugfs 的 `mode`
+文件只在该选项下创建），或者 debugfs 没挂上。
+
+`usb0` 出现得晚也没关系：`ip link set up`、`192.168.7.2/24`、`udhcpd` 都由
+`start_stage1_telnet()` 自己按需补上，它会在拿到地址后才开 `telnetd`。
 
 ## 生成一个只用于救援的 boot.img
 
