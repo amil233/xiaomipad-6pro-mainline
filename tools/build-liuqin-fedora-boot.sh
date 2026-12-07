@@ -67,25 +67,28 @@ done
 say "mkbootimg: $(sha "$mk_dir/mkbootimg.py" | cut -c1-16)"
 say "unpack_bootimg: $(sha "$mk_dir/unpack_bootimg.py" | cut -c1-16)"
 
-# The kernel identity comes from the checkout or from the CI artifact, and the
-# two are cross-checked when both exist.  No commit is stored in the repo.
+# The kernel identity comes from the artifact when there is one, otherwise from
+# a checkout.  A nearby checkout at a different commit is only a note: manual
+# assembly of an older CI artifact is a supported use.  No commit is stored in
+# the repo.
 kernel_info=$kernel_out/build-info.json
-if git -C "$kernel_source" rev-parse --git-dir >/dev/null 2>&1; then
+if [ -f "$kernel_info" ]; then
+	kernel_source_kind=metadata
+	commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$kernel_info")
+	say "kernel source: artifact metadata from $kernel_info"
+	if [ -n "$kernel_source" ] && git -C "$kernel_source" rev-parse --git-dir >/dev/null 2>&1; then
+		source_commit=$(git -C "$kernel_source" rev-parse HEAD)
+		[ "$source_commit" = "$commit" ] || say \
+			"note: $kernel_source is at $source_commit, artifact is $commit; using the artifact"
+	fi
+elif [ -n "$kernel_source" ] && git -C "$kernel_source" rev-parse --git-dir >/dev/null 2>&1; then
 	kernel_source_kind=git
 	commit=$(git -C "$kernel_source" rev-parse HEAD)
 	[ -z "$(git -C "$kernel_source" status --porcelain)" ] ||
 		die 'kernel source is dirty'
-	if [ -f "$kernel_info" ]; then
-		artifact_commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$kernel_info")
-		[ "$artifact_commit" = "$commit" ] ||
-			die "kernel source ($commit) and artifact ($artifact_commit) disagree"
-	fi
+	say "kernel source: $kernel_source"
 else
-	[ -f "$kernel_info" ] ||
-		die "neither a kernel checkout ($kernel_source) nor an artifact build-info.json ($kernel_info) is available"
-	kernel_source_kind=metadata
-	commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$kernel_info")
-	say "kernel source: artifact metadata from $kernel_info"
+	die "no kernel artifact build-info.json ($kernel_info) and no kernel checkout; set KERNEL_SOURCE or KERNEL_OUT"
 fi
 say "kernel commit: $commit"
 

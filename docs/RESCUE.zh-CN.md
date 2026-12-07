@@ -43,7 +43,7 @@ USB 全部拆掉），真正的角色要等 ADSP 上的 UCSI 起来才来。stag
 
 ```sh
 sudo env EXPECTED_RELEASE=0-rescue \
-  KERNEL_OUT="$PWD/ci/liuqin-kernel-<commit>/kernel" \
+  KERNEL_OUT="/path/to/liuqin-kernel-<commit>/kernel" \
   OUT_DIR="$PWD/out/rescue-boot" \
   AUDIO_TOPOLOGY="$PWD/out/Xiaomi-Pad-6-Pro-tplg.bin" \
   FIRMWARE_POOL="$PWD/device/firmware-pool" \
