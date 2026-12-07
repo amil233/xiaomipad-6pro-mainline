@@ -17,7 +17,7 @@ on:
       - 'device/firmware/**'
       - 'device/wlan-tuple/**'
       - 'device/fedora-overlay/**'
-      - 'device/gnome-overlay/usr/share/alsa/ucm2/**'
+      - 'device/ucm2/**'
       - 'tools/build-liuqin-fedora-rootfs.sh'
       - 'tools/build-liuqin-fedora-image.sh'
       - 'tools/build-liuqin-fedora-boot.sh'

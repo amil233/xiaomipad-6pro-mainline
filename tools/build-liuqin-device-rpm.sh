@@ -44,7 +44,7 @@ build_rpm() {
 	need rpmbuild
 	firmware=$project_root/device/firmware$stage_rel
 	wlan=$project_root/device/wlan-tuple
-	ucm=$project_root/device/gnome-overlay/usr/share/alsa/ucm2
+	ucm=$project_root/device/ucm2
 	[ -d "$firmware" ] || die "no firmware tree: $firmware"
 	[ -f "$wlan/hw2.0/board-2.bin" ] || die "no WLAN tuple: $wlan"
 	[ -f "$ucm/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf" ] || die "no UCM2 config: $ucm"

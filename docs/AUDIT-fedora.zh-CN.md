@@ -43,7 +43,7 @@ SELinux 标签）、报告。
 
 **为什么**：这些是纯文件，和桌面无关。UCM2 放这里是因为它是 ALSA 配置，KDE 与 GNOME
 共用；救援通道（`liuqin-rescue`/`liuqin-usb-rescue` + busybox）与发行版无关，
-`usb0` 是 initramfs 建好的 gadget。没有搬 `gnome-overlay` 的其余部分，因为 Plasma
+`usb0` 是 initramfs 建好的 gadget。没有搬 GNOME 那套定制（已从本分支删除），因为 Plasma
 Mobile 自带电源菜单、亮度与虚拟键盘，GNOME 那套定制在这里没有对应物。
 
 ### `tools/build-liuqin-fedora-rootfs.sh`
@@ -191,6 +191,9 @@ permissive、离线创建 `fastrpc` 账户、铺传感器 ROM 数据与软链、
 `rootfs.yml`、以及对应的 7 个测试：它们是 Ubuntu + deb + GNOME 的装配链，本分支不再
 使用。留着会让"哪套布局与准入是对的"无法判断——这次多处错误正是因为照着旧脚本的
 片段改，而没有对照正在运行的那一支。
+
+`device/gnome-overlay` 同样删除：它其余内容（dconf、GNOME 扩展、电源/充电认证、
+相机/触控 udev 规则）从未接进 Fedora 构建，只把 UCM2 移到 `device/ucm2`。
 
 ## 五、三项待验证项的核实结果
 
