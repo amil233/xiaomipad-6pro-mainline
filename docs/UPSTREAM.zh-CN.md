@@ -4,6 +4,12 @@
 `linux/`，`292ac9b693`）。本文件只列路线、提交拆分、验证方法和需要用户决定的事；
 真正发信、开 MR、push 都由用户执行。
 
+> 本文件是**面板 / 传感器 / 音频驱动**的详细计划。kernel-ark 上全部 liuqin
+> 改动的清单、上游状态和批次排序见
+> [`UPSTREAM-KERNEL.zh-CN.md`](UPSTREAM-KERNEL.zh-CN.md)；UCM、`iio-sensor-proxy`、
+> `hexagonrpc`、topology、`linux-firmware` 和 Fedora 打包见
+> [`UPSTREAM-USERSPACE.zh-CN.md`](UPSTREAM-USERSPACE.zh-CN.md)。
+
 ## 0. 一页结论
 
 - **面板**：主线确有 NT36532 驱动（`47b823940e38`，v7.4-rc1，Junjie Cao），但只支持
