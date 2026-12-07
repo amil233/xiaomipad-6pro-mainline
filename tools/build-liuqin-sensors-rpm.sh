@@ -4,12 +4,10 @@
 # 传感器用户态的 Fedora 版：按 sources.manifest 取源码、打仓库里的补丁、在
 # fedora:45 容器里编，最后打成一个 RPM。
 #
-# 和 Ubuntu 线那份 build-liuqin-sensors-stack.sh 的区别：那份在 Ubuntu 根文件
-# 系统上用 apt + overlay，这份在 Fedora 容器里用 dnf。源码和版本钉在同一份
-# sources.manifest 上（iio-sensor-proxy 3.9、libssc 0.4.4、hexagonrpc 0.5.0），
-# 但补丁集比 Ubuntu 线多三份 0008–0010：它们是参考项目
-# （yzddmr6/xiaomipad-6pro-mainline，Ubuntu 26.04 上跑通的实现）为 SSC 环境光
-# 加的，Ubuntu 线一直没跟上。补丁原文与作者信息保持不动。
+# 源码和版本钉在 device/sensors/sources.manifest 上（iio-sensor-proxy 3.9、
+# libssc 0.4.4、hexagonrpc 0.5.0）。补丁集里的 0008–0010 是参考项目
+# （yzddmr6/xiaomipad-6pro-mainline）为 SSC 环境光加的；补丁原文与作者信息
+# 保持不动。
 #
 #   sh tools/fedora-container.sh 'sh tools/build-liuqin-sensors-rpm.sh build'
 #
@@ -188,9 +186,9 @@ build_rpm() {
 		"$overlay/liuqin-slpi.service" "$overlay/liuqin-ssc-sample-gate.service" \
 		"$out_dir/stage/etc/systemd/system/"
 	cp "$project_root/device/fedora-overlay/usr/local/sbin/liuqin-slpi" "$out_dir/stage/usr/local/sbin/"
-	# 目录与账户的声明（tmpfiles/sysusers）和 registry 导入工具，照 Ubuntu 的
-	# device/sensors-overlay 搬过来；少了 tmpfiles，首启时 /var/lib/liuqin-sensors
-	# 和 /run/liuqin-sensors 不一定存在。
+	# 目录与账户的声明（tmpfiles/sysusers）和 registry 导入工具在
+	# device/fedora-overlay；少了 tmpfiles，首启时 /var/lib/liuqin-sensors 和
+	# /run/liuqin-sensors 不一定存在。
 	mkdir -p "$out_dir/stage/etc/sysusers.d" "$out_dir/stage/etc/tmpfiles.d"
 	cp "$project_root/device/fedora-overlay/etc/sysusers.d/liuqin-fastrpc.conf" \
 		"$out_dir/stage/etc/sysusers.d/"

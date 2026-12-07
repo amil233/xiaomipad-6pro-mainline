@@ -30,14 +30,9 @@ Pinned repositories and revisions: device/sensors/sources.manifest.
 The patches under device/sensors/patches retain the licenses of the components
 they modify.
 
-Desktop and build components
-----------------------------
+Build components
+----------------
 
-* GNOME Control Center: Ubuntu source package 1:50.0-0ubuntu6.
-  https://archive.ubuntu.com/ubuntu/pool/main/g/gnome-control-center/
-  See the source package's COPYING, debian/copyright and file-level notices.
-  device/gnome-control-center/patches modifies that program and is not covered
-  by the project's MIT license.
 * AudioReach topology: the board topology source and build script carry
   BSD-3-Clause identifiers. The generated Xiaomi-Pad-6-Pro-tplg.bin is built
   from topology source; it is not classified as proprietary DSP firmware.
@@ -45,8 +40,6 @@ Desktop and build components
   https://android.googlesource.com/platform/system/tools/mkbootimg/
 * BusyBox: GPL-2.0, with file-level exceptions as documented upstream.
   https://busybox.net/
-* Ubuntu packages: each package retains its own license and copyright notices,
-  available in its source package and /usr/share/doc/*/copyright.
 
 Binary releases must identify the corresponding source versions and provide
 the source materials required by the licenses of the distributed components.
@@ -62,17 +55,3 @@ firmware set before publication.
 Device-specific calibration, WLAN and Bluetooth addresses and factory sensor
 registry data are read from the user's tablet. They are not public source or
 shared firmware assets and must not be distributed.
-
-Fingerprint integration
------------------------
-
-Optional device/fingerprint/oem source retains file-level BSD-2-Clause,
-LGPL-2.1-or-later, GPL-2.0-or-later and Apache-2.0 notices. QSEE supplicant/QCBOR
-retain upstream BSD licenses. QSEE supplicant is by Dawid Wróbel
-(https://github.com/wrobelda/qsee-supplicant); QCBOR is by Laurence Lundblade
-(https://github.com/laurencelundblade/QCBOR). Exact dependencies are in
-device/fingerprint/oem/SOURCE_LOCK.json.
-The fprintd original source remains external and hash-pinned; distribution of
-binaries must include corresponding source/adaptation as required by its license.
-OEM TA firmware, credentials, HATs, templates, raw images and private calibration
-are not included in this source repository.

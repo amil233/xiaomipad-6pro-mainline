@@ -90,9 +90,8 @@ Fedora 版由 `tools/build-liuqin-sensors-rpm.sh` 在 `fedora:45` 容器里取�
   容器是原生执行）。统一走 `tools/fedora-container.sh`：它钉
   `--platform linux/arm64`，并在容器里再核对一次 `uname -m`。
 - 内核 RPM 的安装脚本会尝试往 `/boot` 写东西，要绕开。
-- 桌面定制只保留 UCM2（`device/ucm2`）；GNOME 那套（dconf、gnome-shell
-  扩展、电源菜单）已从本分支删除。`device/fingerprint`、
-  `device/gnome-control-center` 仍未接进 Fedora 构建。
+- 桌面定制只保留 UCM2（`device/ucm2`）；GNOME 那套、指纹、GNOME 设置组件
+  已从本分支删除，属于非目标。
 
 ## hexagonrpcd 的 -R 前缀到底映射什么（读 rpcd_builder.c 得到）
 

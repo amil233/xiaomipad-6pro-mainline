@@ -195,6 +195,10 @@ permissive、离线创建 `fastrpc` 账户、铺传感器 ROM 数据与软链、
 `device/gnome-overlay` 同样删除：它其余内容（dconf、GNOME 扩展、电源/充电认证、
 相机/触控 udev 规则）从未接进 Fedora 构建，只把 UCM2 移到 `device/ucm2`。
 
+`device/fingerprint`、`device/gnome-control-center`、`device/sensors-overlay`、
+`device/power-key`、`device/input` 及其工具/测试同样删除：它们是 Ubuntu 线的可选
+组件，不在 Fedora 的构建、测试或发布范围内。
+
 ## 五、三项待验证项的核实结果
 
 ### 1. `fastrpc` 的 uid/gid 范围——已核实

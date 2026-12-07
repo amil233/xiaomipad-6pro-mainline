@@ -39,13 +39,15 @@ USB 全部拆掉），真正的角色要等 ADSP 上的 UCSI 起来才来。stag
 ## 生成一个只用于救援的 boot.img
 
 准入看的是 boot.img 里钉的 `EXPECTED_RELEASE` 和根里的 `kernel.release` 是否
-相等，所以做救援镜像只要故意钉一个对不上的值：
+相等，所以做救援镜像只要故意钉一个对不上的值。先跑
+`sh tools/fetch-aosp-mkbootimg.sh` 和 `sh tools/fetch-busybox-arm64.sh` 准备
+本地工具（`tools/local/` 不再随工作区保留）：
 
 ```sh
 sudo env EXPECTED_RELEASE=0-rescue \
   KERNEL_OUT="/path/to/liuqin-kernel-<commit>/kernel" \
   OUT_DIR="$PWD/out/rescue-boot" \
-  AUDIO_TOPOLOGY="$PWD/out/Xiaomi-Pad-6-Pro-tplg.bin" \
+  AUDIO_TOPOLOGY="/path/to/Xiaomi-Pad-6-Pro-tplg.bin" \
   FIRMWARE_POOL="$PWD/device/firmware-pool" \
   WLAN_HSP2_TUPLE="$PWD/device/wlan-tuple" \
   STOCK_OVERLAY_DIR="$PWD/device/abl-analysis/dtbo" \

@@ -4,10 +4,9 @@
 # 设备侧的文件型载荷：固件、WLAN board 数据、ALSA UCM2 配置。打成一个
 # `liuqin-device` RPM 装进 Fedora 的根。
 #
-# 只放文件，不装服务：GNOME 那套定制（dconf、gnome-control-center 电源面板、
-# gdm 锁）在这条线上没有对应物，Plasma Mobile 自己带移动形态的亮度、电源菜单和
-# 虚拟键盘，不需要照搬。需要跑起来的设备逻辑（MAC、蓝牙地址、传感器栈）等用户
-# 态移植时另做。
+# 只放文件，不装服务：桌面定制不在这里，Plasma Mobile 自带移动形态的亮度、
+# 电源菜单和虚拟键盘。需要跑起来的设备逻辑（MAC、蓝牙地址、传感器栈）在
+# `liuqin-sensors` / `device/fedora-overlay` 里。
 #
 # 在 fedora:45 容器里跑：
 #   sh tools/fedora-container.sh 'sh tools/build-liuqin-device-rpm.sh build install'
