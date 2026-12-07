@@ -34,19 +34,9 @@ Ubuntu 那条线上会把已经能用的文档和流程搅乱，也没法对比�
 | 根来自 Ubuntu ISO 里的 casper | 根来自 Fedora Live ISO 的 `LiveOS/squashfs.img`（Fedora 42 起实为 EROFS） |
 | `dpkg-deb` 打 5 个 deb，chroot 里 `apt-get` + `dpkg -i` | `rpmbuild` 打 RPM，chroot 里 `dnf install` |
 | 内核包是 `.deb` | 内核打成一个 `kernel-liuqin` RPM，同时放进 `boot.7z` |
-| 桌面是 GNOME，定制在 `device/gnome-overlay` | 桌面是 Plasma Mobile，只沿用其中的 UCM2 |
+| 桌面是 GNOME，定制在 Ubuntu 线 | 桌面是 Plasma Mobile；只保留 UCM2（`device/ucm2`） |
 | 内核里只有 AppArmor，SELinux 没编进去 | 内核编上 SELinux，先用 permissive |
 | 根是 ext4 | 还是 ext4（不用 btrfs） |
-
-## 刷机的节奏：攒成一批再刷
-
-刷整镜像要十几分钟，另外还要重装校准、重建用户，所以不按提交刷。规则是：
-
-- CI 上能验证的（取根、打包、装 RPM、装配、镜像检查）随时跑，一个提交也可以；
-- **上机只在这个批次的内容都进了 CI 产物之后做一次**。
-
-上一批（2026-11-29）已验证：kernel-ark 内核能进系统、能建用户，传感器和 USB
-救援通道在旧内核批次验过。当前待上机批见 `STATUS.zh-CN.md`。
 
 ## 传感器栈怎么移植
 
@@ -83,28 +73,6 @@ Fedora 版由 `tools/build-liuqin-sensors-rpm.sh` 在 `fedora:45` 容器里取�
 `kernel.release` 一致、`/etc/os-release` 里 `ID=fedora`。版本比对取代了旧的
 逐文件清单，正好承担"boot.img 与 rootfs 必须一起刷"这条规则。
 
-## 分五步，每步的"算过"标准
-
-1. **取出 Fedora 的根。** 下载 Live ISO、核对哈希、解开，得到一棵能 `chroot`
-   进去的目录树，并记录清单。
-   算过：`chroot` 里能执行 `rpm -qa`，`systemd` 在，树的大小能放进 8 GiB 镜像。
-2. **内核配好并打成一个 RPM。** 内核里加 SELinux，把 Image 和模块打成一个
-   RPM，装进第 1 步的树里。
-   算过：装完后 `/usr/lib/modules/<版本>/modules.dep` 存在，现有的根目录检查
-   （`systemd` 在、标记文件在、`kernel.release` 在）能通过。
-3. **装配成镜像。** 生成 ext4 的 `rootfs.img`、配套 `boot.img`、哈希清单，
-   两个可刷文件各自打成一个 7z。
-   算过：`e2fsck` 通过、卷标是 `LIUQIN_ROOT`、`rootfs.img` 里有 `native-root/`
-   和内核模块。
-4. **第一次上机。** 刷 `boot_a` 和 `userdata`，进 Plasma Mobile，能建用户。
-   算过：冷启动三次都进桌面；`provision-liuqin-from-persist.sh` 和
-   `resize2fs` 按 `INSTALL.zh-CN.md` 第 2 节走通。
-5. **收尾。** 硬件逐项检查，SELinux 从 permissive 收紧。
-   算过：每项硬件有明确结论，能回滚到上一套镜像或原厂。
-
-前四步里前三步都在 CI 上做，不碰平板；第 4 步才需要平板。当前进度见
-`STATUS.zh-CN.md`。
-
 ## 仍然成立的设计约束
 
 - Live ISO 里那个文件仍叫 `LiveOS/squashfs.img`，但从 Fedora 42 起是 EROFS。
@@ -122,9 +90,9 @@ Fedora 版由 `tools/build-liuqin-sensors-rpm.sh` 在 `fedora:45` 容器里取�
   容器是原生执行）。统一走 `tools/fedora-container.sh`：它钉
   `--platform linux/arm64`，并在容器里再核对一次 `uname -m`。
 - 内核 RPM 的安装脚本会尝试往 `/boot` 写东西，要绕开。
-- 桌面定制只保留 UCM2；`device/gnome-overlay` 里其余 GNOME 内容
-  （dconf、gnome-shell 扩展、电源菜单）没有接进 Fedora 构建，
-  `device/fingerprint`、`device/gnome-control-center` 同理。
+- 桌面定制只保留 UCM2（`device/ucm2`）；GNOME 那套（dconf、gnome-shell
+  扩展、电源菜单）已从本分支删除。`device/fingerprint`、
+  `device/gnome-control-center` 仍未接进 Fedora 构建。
 
 ## hexagonrpcd 的 -R 前缀到底映射什么（读 rpcd_builder.c 得到）
 

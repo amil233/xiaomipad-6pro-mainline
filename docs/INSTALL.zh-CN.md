@@ -134,103 +134,18 @@ rootfs 一起换：
 3. 按第 2 节解开、刷 `boot_a` 和 `userdata`；
 4. 重启后按第 2 节做一次校准导入，再把 `/home` 放回去。
 
-## 4.5 设备载荷这批要验证的清单（2026-11-27 已刷）
-
-这一批同时带来了：设备载荷（固件/WLAN/UCM2）、USB telnet 救援、`fastrpc` 账户
-与权限、`hexagonrpcd` + `libssc` + patched `iio-sensor-proxy`、`liuqin-slpi`。
-传感器和救援已经在真机上验证；换内核这批看第 4.7 节。
-
-刷完按顺序：
-
-1. 进 plasma-setup 建用户，**立刻**在终端里执行
-   `sudo liuqin-rescue on` 并把自动锁屏关掉（触摸在自动锁屏唤醒后会失效）；
-2. 跑 `sudo liuqin-provision`（= 仓库里的
-   `tools/provision-liuqin-from-persist.sh`，已随 `liuqin-device` 装进
-   `/usr/local/sbin/`），期望输出里 `registry=<数字>`；
-3. 重启，逐项看：
-   ```sh
-   getent passwd fastrpc                  # 有输出
-   ls -l /dev/fastrpc-adsp                # group=fastrpc, 660
-   systemctl status liuqin-slpi           # active (exited)
-   ls -l /dev/fastrpc-sdsp                # 期望出现
-   systemctl status liuqin-hexagonrpcd-sdsp
-   rpm -q liuqin-sensors iio-sensor-proxy
-   monitor-sensor                         # 期望看到加速度计
-   speaker-test -D hw:0,0 -c 4 -r 48000 -F S24_LE -t sine -l 1
-   ```
-
-如果 `/dev/fastrpc-sdsp` 不出现，传感器这条链就断在 SLPI 启动那一步，把
-`journalctl -u liuqin-slpi -u liuqin-hexagonrpcd-sdsp -b` 抓下来。
-
-## 4.6 第一次上机要收集的东西（2026-11-27 已做）
-
-第一次刷 Fedora 已经做过：进到 plasma-setup，`resize2fs` 和 `dnf upgrade`
-都能用，Wi-Fi 不跑 provision 就能连。下面这套还是下次卡住时的收集步骤；
-刷之前把上一套 `boot.img` 和 `rootfs.simg` 留在刷机主机上（回滚用）。
-
-刷完按顺序记录：
-
-1. 开机后是进桌面（plasma-setup 的欢迎/建用户界面），还是停在 initramfs 的
-   救援 shell；
-2. 如果停住：`fastboot` 重新进 bootloader、再 `fastboot boot boot.img` 一次，
-   同时接 USB，在刷机主机上 `telnet 192.168.7.2 2323`，把
-   `dmesg | tail -50`、`cat /proc/cmdline`、`cat /run/liuqin-firstboot.log` 抓下来；
-3. 如果进了桌面：`uname -r`、`getenforce`、`findmnt /`、
-   `ls /usr/lib/modules`，以及屏幕有没有花、触控能不能用。
-
-这一轮不追硬件，只看"能不能到桌面"。
-
-## 4.7 换内核这批（kernel-ark 7.3.6）
-
-这一批只换内核：根、桌面、固件和传感器栈都不变，内核来自 kernel-ark 的
-`liuqin-fedora`，含显卡/显示/音频的移植。刷之前把上一套 `boot.img` 和
-`rootfs.simg` 留在刷机主机上（回滚用）。
-
-刷完先确认内核和模块是这一版：
+## 4.5 更新后快速检查
 
 ```sh
-uname -r                       # 与 fedora-report.txt / boot.img 里钉的版本一致
-ls /usr/lib/modules
-lsmod | grep -E 'cs35l41|panel_novatek|ktz8866|sc8280xp'
-getenforce                     # Permissive
-```
-
-音频在这一批第一次能真正验（拓扑、UCM2、CS35L41 都齐了）：
-
-```sh
-aplay -l
-cat /proc/asound/cards
-sudo dmesg | grep -iE 'tplg|q6apm|audioreach|cs35l41'
-
-# 刷机会清掉 rootfs，校准要重新从 persist 导入，再重启
-sudo liuqin-provision
-sudo reboot
-
+uname -r                       # 与 fedora-report.txt / boot.img 钉的版本一致
+findmnt /                      # LABEL=LIUQIN_ROOT 的 ext4
+monitor-sensor                 # 加速度计、环境光
 speaker-test -D hw:0,0 -c 4 -r 48000 -F S24_LE -t sine -l 1
+ls /sys/class/net/usb0         # stage-1 的 NCM gadget
 ```
 
-对不上时先看这几条：
-
-- `tplg firmware loading` 报错：卡名和文件名要能拼成
-  `qcom/sm8450/Xiaomi-Pad-6-Pro-tplg.bin`（`card->driver_name` + `card->name`）；
-- 有 tplg 但没声：`dmesg | grep -i cs35l41` 看校准和 DSP 固件；
-- UCM 没匹配：`alsaucm -c sm8450 list`，或直接看
-  `/usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf` 在不在。
-
-控制台和救援这批也换了内核行为，顺手看一眼：
-
-```sh
-tr ' ' '\n' </proc/cmdline | grep -E 'earlycon=simplefb|slpi_auto_boot'  # 两行都要有
-ls /sys/class/net/usb0        # stage-1 的 NCM gadget 还在
-sudo liuqin-rescue on         # 刷机主机上 telnet 192.168.7.2 2323
-```
-
-开机字应该是 16x32 的 Terminus（不是 8x16）。如果还是小字，或者
-`usb0` 不在，说明刷的 `boot.img` 不是这一版内核——这两样都在内核配置里，
-不在 rootfs 里。
-
-其余回归项：`monitor-sensor` 有加速度计、`zramctl` 有 zram0、Wi-Fi 正常、
-触控能点、屏幕没有花。
+触控、Wi-Fi、自动旋转按日常使用确认。真出问题时再抓
+`systemctl --failed` 和 `journalctl -b -p err`。
 
 ## 5. 启动后检查
 
@@ -241,11 +156,10 @@ sudo liuqin-rescue on         # 刷机主机上 telnet 192.168.7.2 2323
 | 内核 | 面板或串口日志到 systemd；`uname -r` 是 `fedora-rootfs` 工作流报的那个版本 |
 | 准入 | 没有停在 initramfs 救援 shell |
 | 显示/触控 | 桌面出现；`/proc/interrupts` 有 `nt36523`；`/dev/input` 有事件节点 |
-| Wi-Fi / 蓝牙 | MAC 和地址来自 persist |
+| Wi-Fi | 能连上；MAC 来自 persist |
 | 音频 | `speaker-test -D hw:0,0 -c 4 -r 48000 -F S24_LE -t sine -l 1` 出声 |
 | 根分区 | `findmnt /` 是 `LABEL=LIUQIN_ROOT` 的 ext4 |
 | 桌面 | Plasma Mobile 能登录、能建用户 |
-| SELinux | `getenforce` 是 `Permissive` |
 
 结果写回 [`STATUS.zh-CN.md`](STATUS.zh-CN.md)；没验证过的不要写成可用。
 
