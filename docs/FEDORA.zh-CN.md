@@ -18,7 +18,7 @@ Ubuntu 那条线上会把已经能用的文档和流程搅乱，也没法对比�
 
 | 仓库 | 分支 | 干什么 |
 |---|---|---|
-| 内核仓 kernel-ark | `liuqin-fedora` | 从官方 `fedora-7.3` 快照而来（7.3.6 + Fedora 补丁），设备提交和迁移记录在它的 `liuqin-migration.md` / `rebase-notes.txt` |
+| 内核仓 kernel-ark | `liuqin-fedora` | 从官方 `fedora-7.3` 快照而来（当前 7.3.8 + Fedora 补丁），设备提交和迁移记录在它的 `liuqin-migration.md` / `rebase-notes.txt` |
 | 集成仓 `xiaomipad-6pro-mainline` | `liuqin-installer-fedora` | 取 Fedora 的根、把内核和设备文件打成 RPM、装配镜像、新的 workflow |
 
 ## 哪些东西不变

@@ -4,7 +4,7 @@ Fedora 45 KDE Plasma Mobile 单系统，设备已达到日常可用。
 
 ## 当前
 
-- 内核：kernel-ark `liuqin-fedora`，基座 `fedora-7.3`（7.3.6 + Fedora 补丁），
+- 内核：kernel-ark `liuqin-fedora`，基座 `fedora-7.3`（7.3.8 + Fedora 补丁），
   liuqin 设备提交在 `liuqin-migration.md`。
 - 根：`userdata` 的 ext4（`LABEL=LIUQIN_ROOT`，根在 `native-root/`），从 `boot_a`
   直接启动，没有 Android。

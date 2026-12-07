@@ -13,7 +13,7 @@ Xiaomi Pad 6 Pro（liuqin，128G）上的 Fedora 45 KDE Plasma Mobile 单系统�
 ## 产物从哪来
 
 ```
-内核仓 kernel-ark（liuqin-fedora 分支，fedora-7.3 = 7.3.6 + Fedora 补丁 + 设备提交）
+内核仓 kernel-ark（liuqin-fedora 分支，fedora-7.3 = 7.3.8 + Fedora 补丁 + 设备提交）
         │ push
         ▼
 kernel-ark CI（liuqin.yml）──▶ ci/liuqin-kernel-<commit>/（Image、dtb、模块）

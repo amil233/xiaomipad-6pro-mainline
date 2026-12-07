@@ -109,7 +109,7 @@ sudo mount -o rw /dev/disk/by-partlabel/persist /mnt && sudo umount /mnt
 1. 平板上解开 `boot.7z`，装里面的内核包：
 
    ```sh
-   sudo dnf install --nogpgcheck ./kernel-liuqin-7.3.6-0.1.g<commit>.aarch64.rpm
+   sudo dnf install --nogpgcheck ./kernel-liuqin-7.3.8-0.1.g<commit>.aarch64.rpm
    ```
 
    包是本地打的、没有签名，所以要 `--nogpgcheck`。

@@ -7,7 +7,7 @@
 ## 范围
 
 - 内核改动在内核仓 **`kernel-ark` 的 `liuqin-fedora` 分支**（从官方
-  `fedora-7.3` 快照而来，7.3.6 + Fedora 补丁 + 设备提交）；本仓库只放
+  `fedora-7.3` 快照而来，7.3.8 + Fedora 补丁 + 设备提交）；本仓库只放
   设备配置、用户态适配、构建/安装工具、initramfs 与文档。
 - **不要提交 Android/双系统相关内容**：Android 资产、KernelSU 回切模块、
   `liuqin-switch` 已移除；参考项目式的安装器（`installer.img` / `install.py` /
