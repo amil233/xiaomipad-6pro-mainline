@@ -25,4 +25,5 @@ Fedora 45 KDE Plasma Mobile 单系统，设备已达到日常可用。
 | [`INSTALL.zh-CN.md`](INSTALL.zh-CN.md) | 刷机、更新、回滚 |
 | [`RESCUE.zh-CN.md`](RESCUE.zh-CN.md) | initramfs 救援 shell |
 | [`AUDIT-fedora.zh-CN.md`](AUDIT-fedora.zh-CN.md) | 逐文件依据 |
+| [`UPSTREAM.zh-CN.md`](UPSTREAM.zh-CN.md) | 面板 / 传感器 / 音频驱动上游化计划 |
 | [`archive/`](archive/) | 历史记录，不再维护 |
