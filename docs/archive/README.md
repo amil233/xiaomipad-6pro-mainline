@@ -21,6 +21,12 @@
 | `userspace-port.md` | 从参考项目 v0.6.0 到 v0.8.0 的取舍提案 |
 | `kernel-v73-divergence.md` | 内核相对 7.3 的偏离清单和 7.4 合并预演 |
 
+## 2026-12-07 精简时归档
+
+| 文件 | 原来是什么 |
+|---|---|
+| `SENSOR-ISSUE.zh-CN.md` | 传感器链排查过程；11-28 已解决，结论已并入 `STATUS.zh-CN.md` |
+
 ## 参考项目旧文档（`reference-v0.6.0/`）
 
 这一组是 2026 年从 `liuqin-6.17test`（yzddmr6）v0.6.0 分出来时保留的旧文档：

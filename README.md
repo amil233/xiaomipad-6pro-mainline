@@ -8,23 +8,23 @@ Xiaomi Pad 6 Pro（liuqin，128G）上的 Fedora 45 KDE Plasma Mobile 单系统�
 单独的 `/boot` 分区。
 
 这个分支只服务 Fedora。Ubuntu + GNOME 那条线在 `liuqin-install` 分支上，两边互不
-引用。
+引用；`main` 只保留参考项目 v0.6.0 的骨架。
 
 ## 产物从哪来
 
 ```
-内核仓 linux-sm8450-liuqin（liuqin-7.3-fedora 分支）
+内核仓 kernel-ark（liuqin-fedora 分支，fedora-7.3 = 7.3.6 + Fedora 补丁 + 设备提交）
         │ push
         ▼
-内核 CI ──▶ ci/liuqin-kernel-<commit>/（Image、dtb、模块）
+kernel-ark CI（liuqin.yml）──▶ ci/liuqin-kernel-<commit>/（Image、dtb、模块）
         │
         ▼
 集成仓 fedora-rootfs 工作流
-  1. 下 Live ISO，核对官方校验，解出 ext4 根
+  1. 下 Fedora Live ISO，核对官方校验，解出根
   2. 容器里（fedora:45）把内核产物打成一个 RPM 装进树
   3. 整理树：根标记、machine-id、SELinux permissive
   4. 装配 boot.img（内核 + 设备树 + initramfs + ABL overlay）
-  5. 生成 ext4 镜像 → Android sparse → rootfs.tgz → 1900 MiB 分片
+  5. 生成 ext4 镜像 → Android sparse → boot.7z / rootfs.7z
         │
         ▼
 刷机主机：fastboot flash boot_a boot.img
@@ -38,10 +38,10 @@ rootfs 必须来自同一次构建、一起刷。
 ## 命令
 
 ```sh
-# 刷机主机：合并分片、核对、解开
-cat rootfs.tgz.part-* > rootfs.tgz
-sha256sum -c SHA256SUMS
-tar -xzf rootfs.tgz
+# 刷机主机：核对、解开
+sha256sum -c SHA256SUMS      # SHA256SUMS 在 liuqin-files-<sha> 里
+7z x boot.7z
+7z x rootfs.7z
 fastboot flash boot_a   boot.img
 fastboot flash userdata rootfs.simg
 ```
@@ -49,4 +49,5 @@ fastboot flash userdata rootfs.simg
 细节见 [`docs/INSTALL.zh-CN.md`](docs/INSTALL.zh-CN.md)，产物和构建过程见
 [`docs/BUILD.zh-CN.md`](docs/BUILD.zh-CN.md)，当前状态见
 [`docs/STATUS.zh-CN.md`](docs/STATUS.zh-CN.md)，换发行版的来龙去脉见
-[`docs/FEDORA.zh-CN.md`](docs/FEDORA.zh-CN.md)。
+[`docs/FEDORA.zh-CN.md`](docs/FEDORA.zh-CN.md)，逐文件依据见
+[`docs/AUDIT-fedora.zh-CN.md`](docs/AUDIT-fedora.zh-CN.md)。

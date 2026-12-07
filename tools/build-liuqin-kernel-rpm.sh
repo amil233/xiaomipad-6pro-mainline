@@ -78,7 +78,7 @@ build_rpm() {
 	need rpmbuild 'packaging'
 	artifact_release
 
-	# RPM 的 Version 和 Release 里都不能有 '-'，把 7.3.0-g<sha> 拆成两段。
+	# RPM 的 Version 和 Release 里都不能有 '-'，把 7.3.x-g<sha> 拆成两段。
 	base=${release%%-*}
 	if [ "$base" = "$release" ]; then
 		extra=local

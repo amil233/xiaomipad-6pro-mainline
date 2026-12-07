@@ -10,7 +10,7 @@
 #   2. 清掉 machine-id，让每台机器第一次启动时自己生成
 #   3. SELinux 从 enforcing 改成 permissive（标签没打全之前，先不拦）
 #
-# 另外把树的哈希表写出来：build-liuqin-native-boot.sh 要用它生成 initramfs
+# 另外把树的哈希表写出来：build-liuqin-fedora-boot.sh 要用它生成 initramfs
 # 里的准入清单，并核对树的 kernel.release 和内核产物是否同一次构建。
 #
 #   sudo sh tools/build-liuqin-fedora-rootfs.sh assemble   # 整理树 + 写哈希表

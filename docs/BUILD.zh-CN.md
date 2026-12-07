@@ -34,9 +34,10 @@
 
 ## 3. 镜像 CI（`fedora-rootfs` 工作流）
 
-手动触发（`workflow_dispatch`）或推送到 `liuqin-installer-fedora` 且改动了
-`tools/` 下的相关脚本、`initramfs/init`、`device/audio-topology/**`、
-`kernel/source.json`、工作流本身时触发。它分七段：
+推送到 `liuqin-installer-fedora` 且改动了 `tools/` 下的相关脚本、
+`initramfs/init`、`device/audio-topology/**`、`kernel/source.json`、工作流本身时
+自动触发；`workflow_dispatch` 也保留着，但 GitHub 只允许对默认分支上存在的工作流
+做 API 手动触发，所以实际以 push 为主。它分七段：
 
 1. **下 ISO**：从 `dl.fedoraproject.org` 取
    `Fedora-KDE-Mobile-Live-45-1.4.aarch64.iso`，按官方 `CHECKSUM` 核对；
