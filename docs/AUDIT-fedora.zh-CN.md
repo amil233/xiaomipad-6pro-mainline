@@ -31,7 +31,7 @@ SELinux 标签）、报告。
 自带的 `kernel*`。
 
 **为什么**：RPM 的 `Version`/`Release` 不允许 `-`，而我们的 `uname -r` 形如
-`7.3.0-g<sha>`，所以拆成 `7.3.0` + `0.1.g<sha>`，真实版本用
+`7.3.x-g<sha>`，所以拆成 `7.3.x` + `0.1.g<sha>`，真实版本用
 `Provides: kernel-uname-r` 记着。卸载 Fedora 内核用 `--noscripts`：那些包的脚本会写
 `/boot`、调 `kernel-install`/`dracut`，在离线装配的树里没有意义。载荷只含模块和
 `/usr/share/liuqin/kernel.release`，因为内核镜像走 `boot.img`。
@@ -152,12 +152,13 @@ permissive、离线创建 `fastrpc` 账户、铺传感器 ROM 数据与软链、
 一次启动 54 次拒绝）。补丁里自带测试文件还需要跟着维护 `main`，删掉后补丁只触碰
 `hexagonrpcd/`。
 
-### `device/configs/`（已删除）+ `kernel/source.json`
+### `device/configs/`、`.github/actions/kernel/`、`tools/build-liuqin-kernel.py`、`tools/build-liuqin-kernel-modules.sh`（已删除）
 
 **为什么**：内核改由 kernel-ark 的 `fedora-7.3` 线构建，SELinux、PSI、nftables
 这些 Fedora 基础项由它的配置层提供，不再需要集成仓的碎片。`source.json` 现在
-指向 kernel-ark 分支和 dtb，配置碎片列表已删除；旧的 Ubuntu 线碎片只留在 git
-历史里，见 `device/configs/README.md`。
+指向 kernel-ark 分支和 dtb；集成仓里的内核构建 action/脚本已经没有调用方
+（`build.yml` 只检查 `source.json` 没有漂回旧内核仓），留着会让"到底谁在编内核"
+变得含糊，所以连同 `device/configs/` 一起删掉。旧碎片只留在 git 历史里。
 
 ### `.github/workflows/fedora-rootfs.yml`
 
