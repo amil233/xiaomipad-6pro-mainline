@@ -9,7 +9,7 @@ say() { printf 'build-liuqin-fedora-boot: %s\n' "$*"; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 
 out_dir=${OUT_DIR:-"$project_root/out/fedora-boot"}
-kernel_source=${KERNEL_SOURCE:-"$project_root/../linux-sm8450-liuqin"}
+kernel_source=${KERNEL_SOURCE:-"$project_root/../kernel-ark"}
 kernel_out=${KERNEL_OUT:-"$project_root/out/kernel"}
 firmware_pool=${FIRMWARE_POOL:?"set FIRMWARE_POOL to the prepared firmware input directory"}
 wlan_tuple=${WLAN_HSP2_TUPLE:?"set WLAN_HSP2_TUPLE to the prepared WLAN tuple"}

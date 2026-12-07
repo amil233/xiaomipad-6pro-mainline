@@ -8,7 +8,9 @@ File-level notices take precedence.
 Kernel
 ------
 
-The kernel is maintained separately in linux-sm8450-liuqin, based on
+The kernel is maintained separately in kernel-ark (`liuqin-fedora` branch),
+derived from the Fedora kernel `fedora-7.3` line. The liuqin device changes
+originate in linux-sm8450-liuqin, based on
 https://github.com/sm8450-mainline/linux.git. Its COPYING, LICENSES directory,
 file-level SPDX identifiers and original authorship are retained. The exact
 revision is recorded in kernel/source.json.
