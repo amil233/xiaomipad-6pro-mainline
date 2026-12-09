@@ -31,6 +31,9 @@ kernel-ark CI（liuqin.yml）──▶ ci/liuqin-kernel-<commit>/（Image、dtb�
           fastboot flash userdata rootfs.simg
 ```
 
+只验证内核时不必跑整机：`linux` 仓的 `liuqin-dev` 分支自带 CI，直接出
+`boot.7z`（boot.img + `kernel-liuqin` RPM）和构建产物。
+
 boot.img 里钉着这次构建的内核版本号，启动时和根里的
 `/usr/share/liuqin/kernel.release` 比对；不一致就不挂载这个根。所以 boot.img 和
 rootfs 必须来自同一次构建、一起刷。
@@ -48,6 +51,4 @@ fastboot flash userdata rootfs.simg
 
 细节见 [`docs/INSTALL.zh-CN.md`](docs/INSTALL.zh-CN.md)，产物和构建过程见
 [`docs/BUILD.zh-CN.md`](docs/BUILD.zh-CN.md)，当前状态见
-[`docs/STATUS.zh-CN.md`](docs/STATUS.zh-CN.md)，换发行版的来龙去脉见
-[`docs/FEDORA.zh-CN.md`](docs/FEDORA.zh-CN.md)，逐文件依据见
-[`docs/AUDIT-fedora.zh-CN.md`](docs/AUDIT-fedora.zh-CN.md)。
+[`docs/STATUS.zh-CN.md`](docs/STATUS.zh-CN.md)。

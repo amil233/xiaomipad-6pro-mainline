@@ -4,7 +4,7 @@
 Mobile，根文件系统仍然放在 `userdata` 的 ext4 上，启动方式不变。
 
 > 这份文档记录换发行版时的决策和仍然成立的设计约束，写于 2026-11-27，后续
-> 只做必要修订。**当前事实以 [`STATUS.zh-CN.md`](STATUS.zh-CN.md) 为准**；
+> 只做必要修订。**当前事实以 [`STATUS.zh-CN.md`](../STATUS.zh-CN.md) 为准**；
 > 这里不再重复"做到哪一步"。
 
 这份文档写在这个分支（`liuqin-installer-fedora`）上。仓库里的
