@@ -25,6 +25,41 @@ git config --global user.name
 git config --global user.email
 ```
 
+### 1.1 邮箱：不需要“纯文本邮箱”这种特殊账号
+
+“纯文本”是**邮件格式**，不是邮箱类型。内核邮件列表拒收 HTML 邮件；
+`git send-email` 和 `b4` 默认发 `text/plain`，所以只要你的邮箱能通过 SMTP
+或本地 MTA 发纯文本邮件即可。你不需要为了“纯文本”单独注册一个特殊服务。
+
+但建议用一个**专用地址**，而不是日常混用的邮箱：
+
+- 能收列表回复；`b4` 的 web 端点也要用它做验证；
+- 支持 SMTP 提交（或本机 `msmtp`/`sendmail`）；
+- 发件人名字和地址稳定，和 `git config user.name/user.email` 一致；
+- 不用 HTML 签名、不自动加公司免责声明。
+
+常见选择：
+
+| 方式 | 说明 |
+|---|---|
+| Gmail + 应用专用密码 | 最省事；`smtp.gmail.com:587`；需要先开两步验证。注意有些列表对 Gmail 的 DMARC 处理较严。 |
+| Fastmail / 自建域名 | 更适合长期；SMTP 提交稳定，发件人可控。 |
+| 本机 `msmtp` + 任意邮箱 | `sendemail.sendmailCmd = msmtp`，b4 直接调用本地 MTA，不用在 git 配置里放密码。 |
+| b4 web 端点 | 不配 SMTP；用邮箱接验证码/确认信。适合先跑通流程。 |
+
+订阅列表：至少订阅你发补丁的列表，否则 review 可能到不了你的收件箱。
+按改动选，不要全订阅：
+
+- `linux-arm-msm@vger.kernel.org`（SoC/板级）
+- `linux-kernel@vger.kernel.org`（通用）
+- `devicetree@vger.kernel.org`（DTS/binding）
+- `alsa-devel@alsa-project.org`（音频）
+- `dri-devel@lists.freedesktop.org`（显示/GPU）
+- `linux-media@vger.kernel.org`（相机/视频）
+- `linux-usb@vger.kernel.org`、`linux-pm@vger.kernel.org`、`linux-bluetooth@vger.kernel.org`、`netdev@vger.kernel.org`
+
+`b4 prep -c` 会根据 MAINTAINERS 和历史记录生成 To/Cc，但订阅仍然必要。
+
 `git send-email` 目前**没装**（`git: 'send-email' is not a git command`）。
 两种发送方式：
 
@@ -38,10 +73,17 @@ git config --global user.email
    git config --global sendemail.smtpServerPort 587
    git config --global sendemail.smtpEncryption tls
    git config --global sendemail.smtpUser you@example.com
-   # 不要把密码写进 ~/.gitconfig；用 git credential 或环境变量
+   git config --global sendemail.from 'Your Name <you@example.com>'
+   git config --global sendemail.confirm auto
+   # 不要把密码写进 ~/.gitconfig；b4 会用 git credential 取密码
    ```
 
-   `git send-email` 的密码建议用 `git credential` 或 `~/.authinfo`，不要提交。
+   密码用 `git credential`（桌面 keyring）或 `~/.authinfo`，不要提交。
+   b4 在 `sendemail.smtpUser` 有值、`smtpPass` 为空时会调用
+   `git credential fill`，所以只要 credential helper 能取到密码即可。
+
+   `b4` 没有必须先写的 `~/.b4-config`；它读 git 的 `sendemail.*` 和
+   `user.*`。上面这些配置就够开始。
 
 ## 2. 每天开始
 

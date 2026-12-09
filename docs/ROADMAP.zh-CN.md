@@ -13,8 +13,8 @@
    只作为 backlog。
 4. **上游化与迁移并行。** 通用内核修复可以现在用 `b4` 发；板级补丁等 DTS 和
    设备验证。
-5. **旧 GitHub fork 没有必须保留的理由。** 当前内核和补丁已在 kernel-ark +
-   本地 `linux/`/集成仓；记录分支后删除，重新 fork `torvalds/linux`。
+5. **旧 GitHub fork 已归档。** 归档后它离开 fork 网络、保留历史，不需要删除；
+   新 fork `torvalds/linux` 由用户执行。
 
 ## 1. 当前基线
 
@@ -32,7 +32,7 @@
 | 优先级 | 工作 | 主要收益 | 依赖 | 说明 |
 |---|---|---|---|---|
 | P0 | `b4`/git 工作流 | 上游化可持续 | `linux/`、邮件或 web 端点 | 见 `KERNEL-WORKFLOW.zh-CN.md` |
-| P0 | 记录并删除旧 fork、重新 fork | 释放 fork 名额，得到干净主线基线 | 分支清单（几 KB） | 不需要整仓备份 |
+| P0 | 归档旧 fork（已完成）、由用户重新 fork | 释放 fork 名额，保留历史 | 无 | 代理不做 GitHub 写操作 |
 | P1 | 音频调音 | 日常体验最直接 | 设备、原厂调音文件 | 先 stereo，quad 后置 |
 | P1 | 待机 | 电池与发热收益大 | DTB 装配、真机电流测试 | DTB 修正和 suspend 日志先做 |
 | P2 | 视频硬编/硬解 | 播放/录制体验 | 7.3.8 rebase、Iris 固件 | 单独分支、独立 boot |
@@ -157,25 +157,20 @@
   不再重复携带。
 - 上游化不需要 GitHub fork；`b4` 走邮件或 web 端点即可。
 
-## 7. 旧 GitHub fork：记录后删除，重新 fork
+## 7. 旧 GitHub fork：已归档，不删除
 
-**结论：没有必须保留的理由。**
+旧 fork `amil233/linux-sm8450-liuqin` 已在 GitHub 中归档：
 
-旧 fork 的价值只有旧分支/历史；当前内核在 kernel-ark，当前补丁和文档在本地，
-参考实现在 `liuqin-fedora/`。它还是 `yzddmr6/linux-sm8450-liuqin` 的 fork，
-不是直接的 `torvalds/linux` fork，留着反而让“从哪里 fork”不清楚。
+- 归档后只读，离开 fork 网络，保留 15 个分支和历史；
+- 不需要整仓备份，也不需要删除；
+- 15 个分支的 commit 记录在
+  [`archive/old-github-fork.md`](archive/old-github-fork.md)。
 
-执行：
+后续由用户操作：
 
-1. 用 `gh api` 记录 15 个分支名和 commit SHA 到一个小文本文件（几 KB）；
-2. 确认当前 kernel-ark、集成仓、`linux/` 都有你需要的提交；
-3. 删除 `amil233/linux-sm8450-liuqin`；
-4. fork `torvalds/linux`，默认分支设为 `master`（或你选的主线分支）；
-5. 需要展示时，从本地 `linux/` 推一个 `liuqin-upstream` 分支上去。
-
-不做整仓 mirror：6 GB 对当前磁盘不划算，而且旧分支大多是历史。删除后 GitHub
-可能有短期恢复窗口，但不要把它当备份；真正要保留的是当前内核和补丁，而不是
-旧 fork。
+1. fork `torvalds/linux`（新仓库名由用户定，例如 `linux-liuqin`）；
+2. 从本地 `linux/` 推 `liuqin-upstream` 分支；
+3. 代理不执行 `gh repo fork/delete/edit`，只做本地 commit 和命令说明。
 
 ## 8. 建议执行顺序
 

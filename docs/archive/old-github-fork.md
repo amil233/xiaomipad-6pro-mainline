@@ -1,11 +1,11 @@
-# 旧 GitHub fork 记录（删除前）
+# 旧 GitHub fork 记录（已归档）
 
 仓库：`amil233/linux-sm8450-liuqin`
 父仓库：`yzddmr6/linux-sm8450-liuqin`，最终 source `torvalds/linux`
 记录时间：2026-12-09
 
-决定：当前内核和补丁已在 kernel-ark + 本地集成仓/`linux/`；旧 fork 不再保留。
-先记录分支，再删除并重新 fork `torvalds/linux`。此文件只保留引用，不含代码。
+状态：2026-12-09 已在 GitHub 归档。归档后只读、离开 fork 网络、保留历史，
+不需要删除或整仓备份。此文件只保留分支引用，不含代码。
 
 ## 分支
 
@@ -29,8 +29,8 @@
 
 默认分支：`liuqin-6.17`。
 
-## 删除后
+## 归档后
 
-- 新 fork：`torvalds/linux`；
-- 需要展示的分支从本地 `linux/` 推 `liuqin-upstream`；
+- 新 fork 由用户操作：`torvalds/linux`；
+- 需要展示的分支由用户从本地 `linux/` 推 `liuqin-upstream`；
 - 旧分支只作为历史，不再维护。
