@@ -13,8 +13,9 @@
    只作为 backlog。
 4. **上游化与迁移并行。** 通用内核修复可以现在用 `b4` 发；板级补丁等 DTS 和
    设备验证。
-5. **旧 GitHub fork 已归档。** 归档后它离开 fork 网络、保留历史，不需要删除；
-   新 fork `torvalds/linux` 由用户执行。
+5. **旧 GitHub fork 已删除，新仓库已就位。** 归档不能解除大于 1 GB 仓库的
+   fork 关系，所以旧仓库已删除；新仓库 `amil233/linux-liuqin` 已从
+   `torvalds/linux` fork，并设为本地 `linux/` 的 `Github` 远程。
 
 ## 1. 当前基线
 
@@ -32,7 +33,7 @@
 | 优先级 | 工作 | 主要收益 | 依赖 | 说明 |
 |---|---|---|---|---|
 | P0 | `b4`/git 工作流 | 上游化可持续 | `linux/`、邮件或 web 端点 | 见 `KERNEL-WORKFLOW.zh-CN.md` |
-| P0 | 归档旧 fork（已完成）、由用户重新 fork | 释放 fork 名额，保留历史 | 无 | 代理不做 GitHub 写操作 |
+| P0 | 旧 fork 已删除、新仓库 `linux-liuqin` 已就位 | 干净的主线 fork | 无 | 代理不做 GitHub 写操作 |
 | P1 | 音频调音 | 日常体验最直接 | 设备、原厂调音文件 | 先 stereo，quad 后置 |
 | P1 | 待机 | 电池与发热收益大 | DTB 装配、真机电流测试 | DTB 修正和 suspend 日志先做 |
 | P2 | 视频硬编/硬解 | 播放/录制体验 | 7.3.8 rebase、Iris 固件 | 单独分支、独立 boot |
@@ -157,25 +158,25 @@
   不再重复携带。
 - 上游化不需要 GitHub fork；`b4` 走邮件或 web 端点即可。
 
-## 7. 旧 GitHub fork：已归档，不删除
+## 7. GitHub 仓库：旧 fork 已删除，新的 `linux-liuqin` 已就位
 
-旧 fork `amil233/linux-sm8450-liuqin` 已在 GitHub 中归档：
-
-- 归档后只读，离开 fork 网络，保留 15 个分支和历史；
-- 不需要整仓备份，也不需要删除；
-- 15 个分支的 commit 记录在
-  [`archive/old-github-fork.md`](archive/old-github-fork.md)。
-
-后续由用户操作：
-
-1. fork `torvalds/linux`（新仓库名由用户定，例如 `linux-liuqin`）；
-2. 从本地 `linux/` 推 `liuqin-upstream` 分支；
-3. 代理不执行 `gh repo fork/delete/edit`，只做本地 commit 和命令说明。
+- 旧 fork `amil233/linux-sm8450-liuqin` 已删除。归档无法让大于 1 GB 的仓库
+  离开 fork 网络，所以删除是唯一能腾出名额的做法；15 个分支的 commit 记录
+  留在 [`archive/old-github-fork.md`](archive/old-github-fork.md)。
+- 新仓库 `amil233/linux-liuqin` 已从 `torvalds/linux` fork，
+  本地 `linux/` 的 `Github` 远程指向
+  `git@github.com:amil233/linux-liuqin.git`，`origin` 仍是
+  `torvalds/linux`。
+- 需要展示时，从本地 `linux/` 推 `liuqin-upstream` 分支：
+  `git push Github liuqin-upstream`（由用户执行）。
+- 代理不执行 `gh repo fork/delete/edit` 或 `git push`，只做本地 commit 和
+  命令说明。
 
 ## 8. 建议执行顺序
 
-1. **今天/本周**：记录旧 fork 分支 → 删除 → 重新 fork；搭好 `b4` 工作流；
-   更新 `AGENTS.md`/`README.md`。
+1. **今天/本周**：配好 163 SMTP 和 `b4`；按
+   [`UPSTREAM-SURVEY.zh-CN.md`](UPSTREAM-SURVEY.zh-CN.md) 先做在途补丁的
+   验证；更新 `AGENTS.md`/`README.md`。
 2. **下一步**：音频调音（stereo）；待机 DTB + 日志。
 3. **然后**：视频硬编/硬解。
 4. **并行**：用 `b4` 发通用内核修复；每合入一个就标记。

@@ -4,8 +4,9 @@
 父仓库：`yzddmr6/linux-sm8450-liuqin`，最终 source `torvalds/linux`
 记录时间：2026-12-09
 
-状态：2026-12-09 已在 GitHub 归档。归档后只读、离开 fork 网络、保留历史，
-不需要删除或整仓备份。此文件只保留分支引用，不含代码。
+状态：2026-12-09 已删除。归档无法让大于 1 GB 的仓库离开 fork 网络，
+所以删除是腾出 fork 名额的做法；本文件只保留分支引用，不含代码。
+新仓库是 `amil233/linux-liuqin`（从 `torvalds/linux` fork）。
 
 ## 分支
 
@@ -29,8 +30,8 @@
 
 默认分支：`liuqin-6.17`。
 
-## 归档后
+## 删除后
 
-- 新 fork 由用户操作：`torvalds/linux`；
+- 新仓库：`amil233/linux-liuqin`，从 `torvalds/linux` fork；
 - 需要展示的分支由用户从本地 `linux/` 推 `liuqin-upstream`；
 - 旧分支只作为历史，不再维护。

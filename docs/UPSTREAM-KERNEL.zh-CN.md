@@ -4,6 +4,10 @@
 **我们加的**设备改动；主线基准是工作区 `linux/`（`v7.4-rc6`，`292ac9b693`）。
 本文只做分类、排序和提交建议，不代替 maintainer 的判断，也不代替真机验证。
 
+> 发任何补丁之前先看
+> [`UPSTREAM-SURVEY.zh-CN.md`](UPSTREAM-SURVEY.zh-CN.md)：2026-12-09 的
+> lore 调查表明有 6 个改动已经在上游、3 个别人在做，剩下的才是候选。
+
 > 硬约束来自工作区 `AGENTS.md`：不在本机编内核/镜像、不 push。本文里的
 > “验证”指 `checkpatch`、`get_maintainer`、`git apply --check` 和 CI，
 > 真机结论必须带 kernel-ark 提交号和日志。

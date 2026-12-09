@@ -38,14 +38,21 @@ git config --global user.email
 - 发件人名字和地址稳定，和 `git config user.name/user.email` 一致；
 - 不用 HTML 签名、不自动加公司免责声明。
 
-常见选择：
+本工作区选定 **163 邮箱 + 网易 SMTP**（`smtp.163.com`）。要点：
+
+- 163 不接受账户密码登录 SMTP，必须在网页版「设置 → POP3/SMTP/IMAP」
+  开启 SMTP 服务，并生成**客户端授权密码**；把它当密码用。
+- 端口用 **465 + SSL**（`smtpEncryption = ssl`）最稳；587 是 STARTTLS，
+  163 也支持，但部分网络会拦。
+- 发件人必须和登录账号一致，否则 163 会改写或拒发。
+- 163 对批量收件人较敏感；先发给自己/单个列表，再逐步加 Cc。
+
+其他可选方式（备用）：
 
 | 方式 | 说明 |
 |---|---|
-| Gmail + 应用专用密码 | 最省事；`smtp.gmail.com:587`；需要先开两步验证。注意有些列表对 Gmail 的 DMARC 处理较严。 |
-| Fastmail / 自建域名 | 更适合长期；SMTP 提交稳定，发件人可控。 |
 | 本机 `msmtp` + 任意邮箱 | `sendemail.sendmailCmd = msmtp`，b4 直接调用本地 MTA，不用在 git 配置里放密码。 |
-| b4 web 端点 | 不配 SMTP；用邮箱接验证码/确认信。适合先跑通流程。 |
+| b4 web 端点 | 不配 SMTP；用邮箱接验证码/确认信。适合先跑通流程，也适合 SMTP 被拦时。 |
 
 订阅列表：至少订阅你发补丁的列表，否则 review 可能到不了你的收件箱。
 按改动选，不要全订阅：
@@ -60,30 +67,51 @@ git config --global user.email
 
 `b4 prep -c` 会根据 MAINTAINERS 和历史记录生成 To/Cc，但订阅仍然必要。
 
-`git send-email` 目前**没装**（`git: 'send-email' is not a git command`）。
-两种发送方式：
+`git send-email` 目前**没装**（`git: 'send-email' is not a git command`），
+但我们用 `b4 send`，不需要它。
 
-1. **b4 web 端点**（推荐先试）：`b4 send --use-web-endpoint`，按提示用邮箱
-   验证；不需要本地 SMTP。
-2. **本地 SMTP**：安装 `git-email`，再配置 `sendemail.*`：
+163 的配置（在 `linux/` 里执行，只影响这个仓库；也可以加 `--global`）：
 
-   ```sh
-   sudo apt install git-email
-   git config --global sendemail.smtpServer smtp.example.com
-   git config --global sendemail.smtpServerPort 587
-   git config --global sendemail.smtpEncryption tls
-   git config --global sendemail.smtpUser you@example.com
-   git config --global sendemail.from 'Your Name <you@example.com>'
-   git config --global sendemail.confirm auto
-   # 不要把密码写进 ~/.gitconfig；b4 会用 git credential 取密码
-   ```
+```sh
+cd /home/ubuntu/linux_kernel_git/linux
 
-   密码用 `git credential`（桌面 keyring）或 `~/.authinfo`，不要提交。
-   b4 在 `sendemail.smtpUser` 有值、`smtpPass` 为空时会调用
-   `git credential fill`，所以只要 credential helper 能取到密码即可。
+git config user.name  "Your Real Name"
+git config user.email "you@163.com"
 
-   `b4` 没有必须先写的 `~/.b4-config`；它读 git 的 `sendemail.*` 和
-   `user.*`。上面这些配置就够开始。
+git config sendemail.smtpServer      smtp.163.com
+git config sendemail.smtpServerPort  465
+git config sendemail.smtpEncryption  ssl
+git config sendemail.smtpUser        you@163.com
+git config sendemail.from            "Your Real Name <you@163.com>"
+git config sendemail.confirm         auto
+
+# 建议：用户名/邮箱只对本仓库生效，避免影响 kernel-ark 的提交身份
+```
+
+密码（授权码）不要写进 `~/.gitconfig`。两种放法：
+
+```sh
+# 1) 交给 git credential（桌面 keyring）
+git config --global credential.helper libsecret   # 或 cache --timeout=3600
+# 第一次发送时 b4 会调用 git credential fill，按提示输入授权码
+
+# 2) 或放 ~/.authinfo（权限 600）
+machine smtp.163.com login you@163.com password <授权码>
+```
+
+`b4` 在 `sendemail.smtpUser` 有值、`smtpPass` 为空时会调用
+`git credential fill`；所以配置到上面为止即可。`b4` 没有必须先写的
+`~/.b4-config`，它读 git 的 `sendemail.*` 和 `user.*`。
+
+第一次发送先自测：
+
+```sh
+b4 send --reflect          # 只发给自己，检查走通
+b4 send --dry-run -o /tmp/mailcheck   # 只生成邮件，检查头
+```
+
+然后去 <https://lore.kernel.org/all/> 搜自己的主题，确认列表真的收到了
+（有些网络环境下 163 到 vger 会被判垃圾；收不到就换 web 端点或别的邮箱）。
 
 ## 2. 每天开始
 
@@ -176,7 +204,33 @@ b4 prep --compare-to v1
 > `b4 prep --show-info` 在还没有 patch 的空分支上可能报 traceback；先至少
 > 有一个 commit 再用。
 
-## 5. 接收和评审别人的系列
+## 5. 发之前先查：上游有没有人在做
+
+每准备一个系列，先花十分钟查 lore，避免发重复实现：
+
+```sh
+# 最直接：浏览器打开，s: 表示只搜主题
+#   https://lore.kernel.org/all/?q=s:"关键词"
+
+# 用 b4 取线程来读（-o 目录必须先存在）
+export XDG_CACHE_HOME="$PWD/.b4cache"
+mkdir -p out/b4survey
+b4 mbox -o out/b4survey <message-id>
+```
+
+注意：
+
+- `b4 mbox/am -o <dir>` 要求目录已存在，否则报 `FileNotFoundError`；
+- 默认缓存是 `~/.cache/b4`，不可写时用 `XDG_CACHE_HOME` 指到工作区；
+- `lore` 对没有浏览器特征头的 `curl` 会返回 403，用 `web_fetch`、
+  浏览器或 `b4`；
+- 搜不到不代表没人做，换关键词（作者常改标题措辞）再试。
+
+我们已经做过的调查和结论在
+[`UPSTREAM-SURVEY.zh-CN.md`](UPSTREAM-SURVEY.zh-CN.md)：哪些已合入、
+哪些别人在途、哪些可以发。
+
+## 6. 接收和评审别人的系列
 
 ```sh
 # 下载并应用一个系列（按 cover letter 的 Message-ID）
@@ -192,7 +246,7 @@ b4 review <msgid>
 `b4 shazam` 会尽量找到 base、应用补丁；失败时看它给出的 base 提示，不要
 手工猜。
 
-## 6. 处理 review 意见
+## 7. 处理 review 意见
 
 - 在邮件里回复；保留 `Reviewed-by`/`Acked-by`/`Tested-by` 标签。
 - 用 `b4 trailers` 收集/应用标签：
@@ -205,7 +259,7 @@ b4 review <msgid>
 - 被要求拆补丁时，用 `git rebase -i` 拆，再 `b4 prep --check`；不要用
   squash 把不相关的东西混在一起。
 
-## 7. 合并后
+## 8. 合并后
 
 ```sh
 b4 prep --cleanup b4/liuqin-ufs-850
@@ -214,7 +268,7 @@ b4 prep --cleanup b4/liuqin-ufs-850
 清理前确认补丁已进上游；`cleanup` 会归档分支和 sent 标签。不要提前删，
 否则 revision 和 range-diff 记录会丢。
 
-## 8. 分支和提交规则
+## 9. 分支和提交规则
 
 - 一个 series 一个主题；分支名用 `b4/<topic>`。
 - 不 push 到 `linux/` 的 `master`；`master` 只做 upstream 同步。
@@ -224,7 +278,7 @@ b4 prep --cleanup b4/liuqin-ufs-850
 - 上游已有等价提交时用 `git cherry-pick -x <sha>`，不要重写一份。
 - 冲突时按上游当前实现重写，不要把 7.3 的形状搬到 7.4。
 
-## 9. 和 GitHub 的关系
+## 10. 和 GitHub 的关系
 
 `b4` 不依赖 GitHub fork；内核上游主路径是邮件列表。GitHub 只用于：
 
@@ -235,11 +289,14 @@ b4 prep --cleanup b4/liuqin-ufs-850
 因此旧 fork 是否删除、是否重新 fork，不影响 `b4` 工作流。旧 fork 的处理
 见 [`ROADMAP.zh-CN.md`](ROADMAP.zh-CN.md) 第 6 节。
 
-## 10. 常见问题
+## 11. 常见问题
 
 | 现象 | 处理 |
 |---|---|
 | `b4: command not found` | `export PATH="$HOME/.local/bin:$PATH"` |
+| `b4 mbox -o <dir>` 报 `FileNotFoundError` | 先 `mkdir -p <dir>` |
+| `lore` 返回 403 | 用浏览器/`web_fetch`，或让 `b4` 去取；不要用裸 `curl` |
+| 163 发信被拒/被改写 | 确认用授权码、`ssl:465`、`from` 与登录账号一致 |
 | `git: 'send-email' is not a git command` | 安装 `git-email`，或用 `b4 send --use-web-endpoint` |
 | `b4 prep --show-info` traceback | 空分支先加 commit；或忽略，用 `git log` 看 |
 | `b4 send` 找不到 base | `b4 prep -f <tag>` 重新指定，或 `b4 shazam` 的 base 提示 |
