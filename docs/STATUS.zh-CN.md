@@ -29,6 +29,6 @@ Fedora 45 KDE Plasma Mobile 单系统，设备已达到日常可用。
 | [`UPSTREAM.zh-CN.md`](UPSTREAM.zh-CN.md) | 面板 / 传感器 / 音频驱动的上游化细节 |
 | [`UPSTREAM-KERNEL.zh-CN.md`](UPSTREAM-KERNEL.zh-CN.md) | 全部 liuqin 内核改动的上游状态、批次和提交规则 |
 | [`UPSTREAM-USERSPACE.zh-CN.md`](UPSTREAM-USERSPACE.zh-CN.md) | UCM / 传感器用户态 / 拓扑 / 固件 / Fedora 打包的上游化方案 |
-| [`ROADMAP.zh-CN.md`](ROADMAP.zh-CN.md) | 当前优先级、四项迁移、工作区整理 |
+| [`ROADMAP.zh-CN.md`](ROADMAP.zh-CN.md) | 当前优先级、三项迁移、工作区整理 |
 | [`KERNEL-WORKFLOW.zh-CN.md`](KERNEL-WORKFLOW.zh-CN.md) | git + b4 内核工作流 |
 | [`archive/`](archive/) | 历史记录，不再维护 |
