@@ -227,8 +227,8 @@ b4 mbox -o out/b4survey <message-id>
 - 搜不到不代表没人做，换关键词（作者常改标题措辞）再试。
 
 我们已经做过的调查和结论在
-[`UPSTREAM-SURVEY.zh-CN.md`](UPSTREAM-SURVEY.zh-CN.md)：哪些已合入、
-哪些别人在途、哪些可以发。
+[`UPSTREAM-KERNEL.zh-CN.md`](UPSTREAM-KERNEL.zh-CN.md)：每条补丁的上游
+状态、是否有使用者和跨平台影响。
 
 ## 6. 接收和评审别人的系列
 

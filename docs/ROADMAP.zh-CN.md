@@ -175,7 +175,7 @@
 ## 8. 建议执行顺序
 
 1. **今天/本周**：配好 163 SMTP 和 `b4`；按
-   [`UPSTREAM-SURVEY.zh-CN.md`](UPSTREAM-SURVEY.zh-CN.md) 先做在途补丁的
+   [`UPSTREAM-KERNEL.zh-CN.md`](UPSTREAM-KERNEL.zh-CN.md) 先做在途补丁的
    验证；更新 `AGENTS.md`/`README.md`。
 2. **下一步**：音频调音（stereo）；待机 DTB + 日志。
 3. **然后**：视频硬编/硬解。
