@@ -99,7 +99,8 @@ SCSI_UFSHCD is not in this tree; not asserted
 - 删除 `Package the module tree`；
 - 删除 `Apply the device queue`（本分支没有 queue）；
 - 删除第二个 artifact `liuqin-kernel-<sha>`；
-- 只保留一个可刷产物 `boot.7z`；
+- 只保留一个可刷产物 `boot.7z`；为了实机更新内核，里面重新加入匹配的
+  `kernel-liuqin-*.aarch64.rpm`（不是第二个 artifact）。
 - Report 只读 build tree 的 `kernel.release`。
 
 这样 CI 的输入/输出变成：
@@ -111,5 +112,5 @@ Image + liuqin.dtb
 boot.img
         │
         ▼
-boot.7z（唯一 artifact）
+boot.7z（唯一 artifact，内含 boot.img + kernel-liuqin RPM）
 ```
