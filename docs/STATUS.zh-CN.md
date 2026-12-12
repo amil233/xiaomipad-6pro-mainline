@@ -28,6 +28,7 @@ Fedora 45 KDE Plasma Mobile 单系统，设备已达到日常可用。
 | [`UPSTREAM-KERNEL.zh-CN.md`](UPSTREAM-KERNEL.zh-CN.md) | 逐条补丁的上游审查：可发、需系列、不发 |
 | [`BOARD-SERIES.zh-CN.md`](BOARD-SERIES.zh-CN.md) | liuqin 同名变体、面板/触摸固件与 DTS 拆分 |
 | [`SM8475-PREREQ.zh-CN.md`](SM8475-PREREQ.zh-CN.md) | SM8475 SoC 前置审计：哪些复用、哪些在途、哪些要写 |
+| [`LIUQIN-UPSTREAM-PLAN.zh-CN.md`](LIUQIN-UPSTREAM-PLAN.zh-CN.md) | liuqin 上游化分阶段提交计划 |
 | [`UPSTREAM-USERSPACE.zh-CN.md`](UPSTREAM-USERSPACE.zh-CN.md) | UCM / 传感器用户态 / 拓扑 / 固件 / Fedora 打包的上游化方案 |
 | [`ROADMAP.zh-CN.md`](ROADMAP.zh-CN.md) | 当前优先级、三项迁移、工作区整理 |
 | [`KERNEL-WORKFLOW.zh-CN.md`](KERNEL-WORKFLOW.zh-CN.md) | git + b4 内核工作流 |
