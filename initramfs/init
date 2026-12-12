@@ -304,10 +304,14 @@ storage_root_ok() {
 	# release check.  Host mutation tests do not run this kernel.
 	if [ "${LIUQIN_INIT_STORAGE_TEST_ONLY:-0}" != 1 ]; then
 		storage_running_release=$("$BB" cat /proc/sys/kernel/osrelease 2>/dev/null || true)
-		[ -z "$storage_running_release" ] ||
-			[ "$storage_running_release" = "$storage_expected_release" ] ||
-			storage_reject "running kernel mismatch: boot image expects $storage_expected_release, running $storage_running_release" ||
+		if [ -z "$storage_running_release" ]; then
+			storage_reject "cannot read the running kernel release"
 			return 1
+		fi
+		if [ "$storage_running_release" != "$storage_expected_release" ]; then
+			storage_reject "running kernel mismatch: boot image expects $storage_expected_release, running $storage_running_release"
+			return 1
+		fi
 	fi
 	storage_checked_release_file=$storage_checked_root/usr/share/liuqin/kernel.release
 	[ -f "$storage_checked_release_file" ] ||

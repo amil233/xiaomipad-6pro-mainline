@@ -72,6 +72,10 @@ if [ -z "$slot_success_gcc" ] && [ "$(uname -m)" = aarch64 ]; then
 	slot_success_gcc=$(command -v gcc || true)
 	[ -n "$slot_success_gcc" ] && echo "note: slot-success helper using the native host gcc ($slot_success_gcc)" >&2
 fi
+if [ "$storage_mode" = persistent ] && [ -z "$slot_success_gcc" ]; then
+	echo "error: no static-capable compiler for the slot-success helper" >&2
+	exit 1
+fi
 charger_mode_source="$project_root/device/charger-mode/liuqin-charger-mode"
 charger_key_source="$project_root/device/charger-mode/liuqin-charger-mode-power-key.c"
 charger_exit_source="$project_root/device/charger-mode/liuqin-charger-mode-exit.c"

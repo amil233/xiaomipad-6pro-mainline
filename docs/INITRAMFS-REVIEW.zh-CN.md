@@ -220,7 +220,14 @@ storage_running_release=$(cat /proc/sys/kernel/osrelease)
 [ "$storage_running_release" = "$storage_expected_release" ] || reject
 ```
 
-宿主 mutation test 跳过这一项，因为测试内核不是构建出来的内核。
+读不到 release 也按失败处理；宿主 mutation test 明确跳过这一项，因为测试
+内核不是构建出来的内核。
+
+### 3.3 其它构建硬化
+
+- persistent 构建没有可用的静态编译器时，在编译 slot-success helper 前
+  给出明确错误，而不是执行空命令；
+- 两处修复都有 `sh -n` 语法检查。
 
 ## 4. 对当前 stage 1 进 rescue 的解释
 

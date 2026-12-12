@@ -114,3 +114,33 @@ boot.img
         ▼
 boot.7z（唯一 artifact，内含 boot.img + kernel-liuqin RPM）
 ```
+
+## 第三次：RPM 步骤找不到 kernel artifact
+
+错误：
+
+```text
+build-liuqin-kernel-rpm: no consistent kernel artifact
+```
+
+原因不是 artifact 内容不对，而是路径：
+
+- workflow 把 `out/kernel` / `out/kernel-modules` 用 **绝对路径 symlink**
+  放进 `project/ci/liuqin-kernel-<sha>/`；
+- `fedora-container.sh` 只把集成仓挂到 `/work`；
+- 容器里 symlink 指向 runner 的 `/home/runner/.../out/...`，不存在，
+  所以 `resolve_kernel_artifact` 找不到一致的 artifact。
+
+修复：
+
+- 不再 symlink；
+- 只把 RPM 真正需要的文件复制进 `project/ci/...`：
+  - `kernel/build-info.json`
+  - `kernel-modules/modules.tar`
+  - `kernel-modules/modules.manifest`
+  - `kernel-modules/kernel.release`
+  - `kernel-modules/kernel.commit`
+
+commit：`88cf2315c51c`。
+
+这个修复保持了“容器只挂 /work”的边界，没有为了 RPM 去扩大容器挂载。
