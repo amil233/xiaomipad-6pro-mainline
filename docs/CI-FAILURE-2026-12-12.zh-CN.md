@@ -1,0 +1,115 @@
+# liuqin 7.4 test CI 失败分析与修复（2026-12-12）
+
+## 失败
+
+- workflow：`liuqin kernel`
+- run：`48963222296`
+- commit：`8f041bd21173`（旧测试树）
+- 失败步骤：**Configure**
+- 错误：
+
+```text
+the test display configuration lost: CONFIG_DRM_MSM=y
+```
+
+还没有进入内核编译。
+
+## 根因
+
+arm64 defconfig：
+
+```text
+CONFIG_DRM=m
+CONFIG_DRM_MSM=m
+CONFIG_QCOM_OCMEM=m
+```
+
+`drivers/gpu/drm/msm/Kconfig`：
+
+```kconfig
+config DRM_MSM
+	tristate
+	...
+	depends on QCOM_OCMEM || QCOM_OCMEM=n
+```
+
+测试配置把 `CONFIG_DRM_MSM=y` 覆盖成 built-in，但 `QCOM_OCMEM=m` 仍
+满足“depends on m”的约束，`olddefconfig` 会把 `DRM_MSM` 降回 `=m`。
+于是断言 `CONFIG_DRM_MSM=y` 失败。
+
+这不是 DSI/panel 代码错误，而是 **Kconfig 依赖把 built-in 降级**。
+
+## 修复
+
+`liuqin/config/liuqin-test.config`：
+
+```text
+# CONFIG_QCOM_OCMEM is not set
+CONFIG_QCOM_LLCC=y
+```
+
+OCMEM 在 liuqin 上不使用；关掉后 `DRM_MSM=y` 才能保持。
+
+同时修了 workflow 的断言路径：原来 `assert_option` 在 runner 的
+`$GITHUB_WORKSPACE` 目录里 `grep .`，所以 `SCSI_UFSHCD`、`TYPEC`、
+`USB_GADGET` 被误报“not in this tree”；现在搜索 `$tree`。
+
+commit：`d7ed03e1233e`。
+
+## 验证
+
+- 本地只做了静态 Kconfig 分析，没有编译；
+- 下一条 CI 需要 push `d7ed03e1233e`；
+- 预期 Configure 通过，随后才会暴露真正的编译/API 错误。
+
+## 注意
+
+失败 run 对应旧 commit `8f041bd21173`，不是当前 HEAD；当前 HEAD 已包含
+bonded DSI 的一行修复和本次 config 修复。
+
+## 第二次 run：成功，但仍有 notice
+
+- run：`48964413958`
+- commit：`d7ed03e1233e`
+- 结论：success
+- 产物：
+  - `boot.7z`（47 MB）
+  - `liuqin-kernel-<sha>`（148 MB）
+- notice：
+
+```text
+USB_GADGET is not in this tree; not asserted
+TYPEC is not in this tree; not asserted
+PINCTRL_SM8475 is not in this tree; not asserted
+SCSI_UFSHCD is not in this tree; not asserted
+```
+
+原因：
+
+- `SCSI_UFSHCD`、`TYPEC`、`USB_GADGET` 是 **menuconfig**，不是 `config`；
+  `assert_option` 只匹配 `^config`，所以误报。
+- `PINCTRL_SM8475` 本来就不该在测试树里；liuqin 用 SM8450 TLMM。
+
+## 工作流精简（commit `9dbb6b66637f`）
+
+- `assert_option` 改为匹配 `^(menu)?config`；
+- 从 `liuqin.config` 删除 `CONFIG_PINCTRL_SM8475=y`；
+- 从 assertion 列表删除 `PINCTRL_SM8475`；
+- `Build` 只编 `Image` + liuqin DTB，不再编 `modules`；
+- 删除 `Package the module tree`；
+- 删除 `Apply the device queue`（本分支没有 queue）；
+- 删除第二个 artifact `liuqin-kernel-<sha>`；
+- 只保留一个可刷产物 `boot.7z`；
+- Report 只读 build tree 的 `kernel.release`。
+
+这样 CI 的输入/输出变成：
+
+```text
+Image + liuqin.dtb
+        │
+        ▼
+boot.img
+        │
+        ▼
+boot.7z（唯一 artifact）
+```
