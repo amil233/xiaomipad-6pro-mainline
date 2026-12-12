@@ -28,7 +28,10 @@ kernel-ark 7.3.8 上已经验证的 liuqin 适配（DTS、display/input/audio/US
 storage/power 等驱动）整批 3-way 应用到 7.4，一次编译并装配 boot.img，
 真机跑通后再从这棵测试树拆出上游 commit。
 
-测试树允许临时代码和下游驱动；上游树只取必要 hunk。清单和搬运方法见
+测试树允许临时代码和下游驱动；上游树只取必要 hunk。权威清单是
+kernel-ark 的 `rebase-notes.txt` / `liuqin-migration.md` 的 Series A–F；
+`git diff --stat` 的 4114 个文件里绝大多数是 Fedora trim 的逐符号
+`CONFIG_*`，真正设备代码只有 100 多个文件。清单和搬运方法见
 [`7.4-FULL-PORT.zh-CN.md`](7.4-FULL-PORT.zh-CN.md)。
 
 ## 1. 已完成（本地提交，未发送）
