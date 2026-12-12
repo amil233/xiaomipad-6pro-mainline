@@ -156,3 +156,35 @@ Signed-off-by: Yan Junzhe <yan_kernel@163.com>
   照搬 kernel-ark 的 `sm8450.dtsi` delta。
 - 设备日常仍用 kernel-ark 7.3.8；上游系列在 C（7.4 测试内核）上验证，
   不要直接替换 A。
+
+## 6. 临时 boot.img CI（`liuqin-sm8475-test`）
+
+为了在真机上验证 Phase A，另外建了一个**只用于测试**的分支：
+
+- `linux/liuqin-sm8475-test`，commit `15a70cdf125f`；
+- 基于 `liuqin-sm8475`，加上：
+  - 完整 liuqin board DTS（mdss/双 DSI/面板/背光）；
+  - kernel-ark 版本的 NT36532 面板驱动和 KTZ8866 背光驱动；
+  - `.github/workflows/liuqin-kernel.yml`，复用集成仓的
+    `tools/build-liuqin-fedora-boot.sh` 和 Fedora initramfs；
+  - `liuqin/config/liuqin-test.config`，把 DRM/MSM/DSI/面板/背光都编进内核，
+    避免测试 boot 依赖 rootfs 里的模块树。
+- 这个分支**不是上游系列**，不用于发 patch；它的产物是 `boot.7z`，只用于
+  验证屏幕、UFS、USB 能否在 7.4 树上启动。
+
+触发方式（用户执行）：
+
+```sh
+cd /home/ubuntu/linux_kernel_git/linux
+git push Github liuqin-sm8475-test
+```
+
+然后 GitHub Actions → `liuqin kernel` → Run workflow → 选
+`liuqin-sm8475-test`；产物 `boot.7z` 里只有 `boot.img`（这个测试分支不构建 RPM）。
+
+已知限制：
+
+- 面板/背光驱动是从 kernel-ark 7.3.8 直接搬来的测试版本，不是 upstream 形状；
+- 触摸/键盘/相机/传感器节点还在 DTS 里，但对应驱动没有进这棵 7.4 树；
+- 只验证启动和显示，不验证完整设备功能；
+- 失败时刷回 kernel-ark 7.3.8 的 boot.img。
