@@ -2,7 +2,7 @@
 
 范围：
 
-- `initramfs/init`（1175 行）
+- `initramfs/init`（1045 行）
 - `initramfs/etc/issue`
 - `initramfs/etc/mdev.conf`
 - `tools/lib/build-initramfs.sh`
@@ -15,13 +15,15 @@
 启动链本身是成立的：7.4 test kernel 能启动、识别 UFS、拉起 USB rescue、
 完成 stage 1，并因为 rootfs release 不匹配而正确进入 rescue shell。
 
-审查发现 **2 个真实 bug**，已修：
+审查发现 **2 个真实 bug 和几处可以立即消除的风险**，已修：
 
 1. `bt_firmware_names` 未定义，导致 Bluetooth 固件实际没有进入 initramfs；
 2. 只检查了 rootfs 的 release，没有检查 **运行中 kernel** 的 release，
-   可能让“Image 与 initramfs 来自不同构建”的 boot.img 通过。
+   可能让“Image 与 initramfs 来自不同构建”的 boot.img 通过；
+3. Ubuntu stage 2、rootfs BusyBox killall、10 秒硬编码、caller 里过早的
+   slot mark 都已清理/修正。
 
-另有 1 个设计风险需要记录：**slot 成功标记发生在 switch_root 之前**。
+只剩 1 个窄窗口：slot 成功标记仍发生在 `exec switch_root` 之前。
 
 ## 1. 启动流程与各段用途
 
@@ -126,24 +128,26 @@ A/B slot 成功；解析失败就拒绝持久根 handoff。
 ### 1.9 switch_root（595-650 行）
 
 - 最后再检查一次 UFS 状态；
+- 标记当前 slot 成功（在所有 move 之前，见 1.10）；
 - 把 `/proc /sys /dev` move 到新根；
-- kill stage-1 udhcpd/telnetd；
-- 用新根里的 BusyBox 做 chroot killall；
+- 用 `/run/telnetd.pid`、`/run/udhcpd.pid` kill stage-1 daemon；
 - 再检查一次新根 `/dev` 的 UFS 状态；
 - `exec "$BB" switch_root ...`。
 
 `exec` 失败会让 PID 1 退出并 panic，不会退回一个“半可写”的 RAM shell。
 
-### 1.10 slot 成功标记（958-993 行）
+### 1.10 slot 成功标记（610-629、631-689 行）
 
-在持久根验证通过后：
+`storage_switch_persistent_root()` 在**第一次 UFS 快照通过之后、任何 mount
+move 之前**调用 `storage_mark_slot_success()`：
 
 - 从 cmdline 取 slot；
 - `/bin/liuqin-mark-slot-successful --check/--mark`；
 - 失败则 abort，不 handoff。
 
 helper 只改当前 slot 的 GPT attributes，不选 slot；有严格的磁盘大小、GPT
-CRC、boot_a/boot_b 范围校验。
+CRC、boot_a/boot_b 范围校验。标记仍然发生在 `exec switch_root` 之前；如果
+mark 之后 move/exec 失败，slot 已被标成功，这是剩余的窄窗口。
 
 ### 1.11 USB rescue（750-956 行）
 
@@ -170,19 +174,12 @@ CRC、boot_a/boot_b 范围校验。
 marker 不完整就拒绝正常启动并保持 PID 1 存活，避免“充电唤醒 → 桌面耗电 →
 重启”的循环。
 
-### 1.13 stage 2 死代码（1006-1168 行）
+### 1.13 stage 2 已移除
 
-这段是旧的 Ubuntu Base squashfs + overlay 路径。Fedora persistent 镜像
-`ROOTFS=none`，不会带 `/rootfs.squashfs`；正常 persistent 路径也不会走到
-这里。
-
-它不是当前 bug，但属于历史遗留：
-
-- 注释仍写 Ubuntu Base 26.04；
-- 如果 persistent root 被拒绝且 `ufs_safe=true`，会尝试 stage 2，找不到
-  squashfs 后落回 emergency shell。
-
-建议后续删除或明确标成 development-only，减少误读。
+旧的 Ubuntu Base squashfs + overlay stage 2 已从 init 和
+`build-initramfs.sh` 删除。Fedora initramfs 现在强制 `ROOTFS=none`；
+persistent root 只来自 UFS，失败后进入本地 emergency shell，不再尝试
+嵌入的发行版。
 
 ## 2. 发现的问题
 
@@ -190,10 +187,9 @@ marker 不完整就拒绝正常启动并保持 PID 1 存活，避免“充电唤
 |---|---|---|---|
 | **高** | `build-initramfs.sh` 使用未定义的 `bt_firmware_names` | `printf ... | while` 管道掩盖了 unset 错误，构建成功但没有复制任何 QCA Bluetooth 固件 | **已修** |
 | **中** | 只检查 rootfs release，不检查运行中 kernel release | Image 和 initramfs 来自不同构建时，rootfs 检查仍可能通过，模块与运行内核不匹配 | **已修** |
-| 中 | slot 成功标记在 switch_root 之前 | 标记后如果 move/switch_root 失败，slot 已被认为成功，ABL 可能不再回退 | 记录，暂不改 |
-| 低 | stage 2 是 Ubuntu 遗留代码 | 维护/阅读混淆；正常 Fedora 路径不执行 | 建议清理 |
-| 低 | switch_root 里 killall 依赖 rootfs 的 `/usr/local/bin/busybox` | 若该文件缺失，telnetd/udhcpd 可能残留；当前 device RPM 会装它 | 记录 |
-| 低 | UFS 枚举只等 10 秒 | 极慢 UFS 初始化会 fail closed 进不了 root | 记录 |
+| 中 | slot 成功标记仍在 `exec switch_root` 之前 | mark 后如果 move/exec 失败，slot 已被认为成功，ABL 可能不再回退 | 已把 mark 移到所有 move 之前，窗口缩小；仍未完全消除 |
+| 低 | UFS 枚举硬编码 10 秒 | 极慢 UFS 初始化会 fail closed 进不了 root | 已改为可配置，默认 30 秒，分区可见即提前结束 |
+| 低 | switch_root 的 killall 依赖 rootfs BusyBox | rootfs 缺少 `/usr/local/bin/busybox` 时 daemon 可能残留 | 已改为 `telnetd -F` 记录 PID，按 `/run/*.pid` kill |
 | 低 | slot helper 硬编码 `/dev/sde`、GPT 几何 | 换容量/分区布局会拒绝；这是 fail closed，不是静默写错 | 设计选择 |
 
 ## 3. 已应用的修复
@@ -227,7 +223,15 @@ storage_running_release=$(cat /proc/sys/kernel/osrelease)
 
 - persistent 构建没有可用的静态编译器时，在编译 slot-success helper 前
   给出明确错误，而不是执行空命令；
-- 两处修复都有 `sh -n` 语法检查。
+- UFS 枚举超时改为 `LIUQIN_STORAGE_WAIT_ATTEMPTS`，默认 30 秒，磁盘和
+  至少一个分区可见即提前结束；
+- `telnetd -F` 记录 PID，switch_root 按 `/run/telnetd.pid` 和
+  `/run/udhcpd.pid` 终止，不再依赖 rootfs BusyBox；
+- slot 成功标记移入 `storage_switch_persistent_root()`，在第一次快照后、
+  move 前执行；
+- 删除 Ubuntu stage 2 和 squashfs/overlay 代码，`build-initramfs.sh`
+  强制 `ROOTFS=none`；
+- 所有修改都有 `sh -n` 语法检查。
 
 ## 4. 对当前 stage 1 进 rescue 的解释
 
@@ -243,14 +247,12 @@ storage_running_release=$(cat /proc/sys/kernel/osrelease)
 ## 5. 建议
 
 1. 保留 release gate，不要为测试加 bypass；用匹配 RPM。
-2. 评估把 slot 成功标记移到“所有 move 完成、最后一次 UFS 快照之后、
-   exec 之前”；仍有 exec 失败窗口，但比现在早标记更小。
-3. 删除 Fedora 镜像里的 stage 2 Ubuntu 代码，或把它明确限制在
-   `ROOT_PROFILE=ubuntu` 构建。
-4. 给 `bt_firmware_names` 和 running-release 检查加一个构建/宿主测试，
-   防止再次被管道/测试模式掩盖。
-5. 如果 UFS 在慢速设备上接近 10 秒，考虑把枚举超时做成可配置，而不是
-   硬编码。
+2. slot 成功标记仍有 exec 失败窗口；如果要彻底消除，需要在
+   `switch_root` 成功后由持久根里的 systemd 服务标记，而不是 initramfs。
+3. 给 `bt_firmware_names`、running-release、PID kill 和 UFS 等待加构建/
+   宿主测试，防止回归。
+4. 如果慢速 UFS 仍需更长等待，调大 `LIUQIN_STORAGE_WAIT_ATTEMPTS`，不要
+   再写死循环次数。
 
 ## 6. 验证状态
 

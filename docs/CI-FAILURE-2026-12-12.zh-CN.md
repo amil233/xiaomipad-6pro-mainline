@@ -210,3 +210,27 @@ rpm -qp --qf '[%{FILENAMES}\n]' "$rpm_file" |
 使用精确的 kernel release。
 
 commit：`01bf363`（集成仓）。
+
+## 第六次：checkout 过慢
+
+linux tree 原来用：
+
+```yaml
+fetch-depth: 0
+```
+
+测试构建只需要当前 HEAD，完整 Linux 历史和 tags 没有用途。已改为：
+
+```yaml
+fetch-depth: 1
+```
+
+commit：`e21a39870427`（linux test 分支）。
+
+同时：
+
+- 关闭 `CONFIG_LOCALVERSION_AUTO`；
+- 用显式的 `LOCALVERSION="-liuqin-test-g<sha>"` 保证 release 唯一；
+- 避免 setlocalversion 再追加一次 `-g<sha>`。
+
+这样 `fetch-depth: 1` 也不会让不同 test 构建共用同一个 release。
