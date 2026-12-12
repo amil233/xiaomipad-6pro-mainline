@@ -234,3 +234,31 @@ commit：`e21a39870427`（linux test 分支）。
 - 避免 setlocalversion 再追加一次 `-g<sha>`。
 
 这样 `fetch-depth: 1` 也不会让不同 test 构建共用同一个 release。
+
+## 第七次：build-initramfs storage_mode 未定义
+
+错误：
+
+```text
+build-initramfs.sh: 75: storage_mode: parameter not set
+```
+
+删除 stage 2 时，`root_profile` 和 `storage_mode` 的赋值被一起删掉了，
+但 slot-success helper 的早期检查已经在 `set -u` 下读取它们。
+
+修复：在 ROOTFS 检查之后、第一次使用之前恢复：
+
+```sh
+root_profile=${LIUQIN_ROOT_PROFILE:-fedora}
+storage_mode=${LIUQIN_STORAGE_MODE:-readonly}
+```
+
+commit：`8418767`。
+
+同一次修改还确认了：
+
+- `telnetd -F` 是 BusyBox 支持的“前台运行”选项；
+- 记录 `$!` 到 `/run/telnetd.pid`，switch_root 按 PID kill，不再依赖
+  rootfs BusyBox；
+- stage 2/Ubuntu 代码已彻底删除，`ROOTFS=none` 是唯一合法输入；
+- UFS 等待超时可配置，默认为 30 秒。

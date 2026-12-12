@@ -12,6 +12,8 @@ if [ "${ROOTFS:-}" != none ]; then
 	echo "       there is no embedded stage-2 root filesystem on this branch" >&2
 	exit 1
 fi
+root_profile=${LIUQIN_ROOT_PROFILE:-fedora}
+storage_mode=${LIUQIN_STORAGE_MODE:-readonly}
 
 # The touchscreen firmware has to be here and not only in the persistent rootfs.
 # nvt_ts_probe() queues Boot_Update_Firmware with zero delay, so request_firmware()
@@ -73,7 +75,6 @@ charger_exit_source="$project_root/device/charger-mode/liuqin-charger-mode-exit.
 source_dir="$project_root/initramfs"
 out_dir=${OUT_DIR:-"$project_root/out/initramfs-liuqin"}
 source_epoch=${SOURCE_DATE_EPOCH:-0}
-storage_mode=${LIUQIN_STORAGE_MODE:-readonly}
 if [ "$root_profile" = fedora ] && [ "$storage_mode" != persistent ]; then
 	echo "error: the $root_profile root profile requires persistent mode" >&2
 	exit 1
