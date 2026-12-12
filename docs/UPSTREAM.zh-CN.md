@@ -66,6 +66,14 @@
 `xiaomi,elish-csot-nt36523`，每个面板一个 compatible，每个变体一个 DTS
 （`sm8250-xiaomi-elish-{boe,csot}.dts`）。liuqin 按同样形状做。
 
+**2026-12-12 复查**：原厂 V14.0.9.0 DTBO 里天马 `m81_36_02_0a` 和 CSOT
+`m81_42_02_0b` 的 clock、porch、DSC、reset、供电和物理尺寸完全相同，只有
+`qcom,mdss-dsi-on-command`（216 包 vs 1842 字节）和 `mi,panel-id` 不同；
+触摸固件也按模块分（`..._fw_tm.bin` / `..._fw_csot.bin`）。所以板级一定是
+common dtsi + 两个变体 DTS，触摸变体靠 `firmware-name`，不能靠 cmdline。
+文件布局、compatible 和提交顺序见
+[`BOARD-SERIES.zh-CN.md`](BOARD-SERIES.zh-CN.md)。
+
 ### 2.2 决策（建议）
 
 - **识别方式**：每个面板一个 compatible，建议

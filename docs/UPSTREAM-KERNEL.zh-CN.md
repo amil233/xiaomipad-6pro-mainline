@@ -9,20 +9,41 @@
 
 ## 值得先发
 
+**2026-12-12 复查：三条的状态已经不同。**
+
+- `wcd938x`：Jizhou Tong 的 `bound interrupt status retries` 已在 11 月 30 日
+  进入 Mark Brown 的 `for-7.5`（`eedf01508d86`）。它仍会在 RX 上先
+  `regmap_read(NULL)`，所以我们的 RX 检查改为叠在它上面的 follow-up，
+  不按 master 单独发。
+- `ucsi`：Vladyslav Tymoshchuk 的 v3 `3/7`（2026-12-11）已经包含
+  `ucsi_register()` 返回值检查，不要另发同一处；先做 review/真机验证。
+- `rtnetlink`：list 上没有人修 `dev_name()` 为 NULL 这一条；但二次审计发现
+  主线常见的 netdev parent 都在 `device_add()` 之后才注册，u_ether 的生命
+  周期问题也已修过。先 HOLD，抓出具体 parent、确认是 in-tree 路径再发；
+  代码是安全的，但第一次提交不建议拿“不知道谁”的防御补丁冒险。
+
 **`ASoC: wcd938x` RX 中断的空指针。** `wcd_interrupt_callback()` 拿到
 `dev_get_regmap()` 的结果就直接 `regmap_read()`，而 WCD938x 的 RX 半是
 SoundWire 从设备，没有自己的 regmap。任何用这颗 codec 的机器都能踩到，和
 liuqin 无关。回调的返回值在 `soundwire/bus.c` 里被丢掉，所以把
-`IRQ_HANDLED` 改成 0 不会影响别的平台；另一个调用者 pm4125 有 regmap，
-走不到新分支。这条不需要设备树，也不需要新绑定。
+`IRQ_HANDLED` 改成 0 不会影响别的平台。PM4125 和 WCD937x/WCD939x 也只有
+TX 实例建 regmap，它们的 RX 同样会走新分支；TX 路径不变。RX/TX 在 probe 里
+设置同一个 SCP 中断 mask，所以 RX alert 确实会走到这个回调，不是纯理论。
+这条不需要设备树，也不需要新绑定；发送时基准是 `for-7.5` 的 `eedf01508d86`。
 
 **`usb: typec: ucsi: glink` 注册失败后状态不对。** 注册失败时
 `ucsi_registered` 仍被置真，下一次 PDR 事件会去 unregister 一个并没有注册
 成功的实例。错误路径修复，所有用 pmic-glink 的 UCSI 机器都受影响，改动很小。
+**已被 v3 `3/7` 覆盖（2026-12-11），暂不单独发。**
 
 **`net: rtnetlink` 未命名的 parent 设备。** `dev_name()` 可以返回 NULL，
 `nla_put_string()` 随后对它做 `strlen`。这是网络核心的缺陷，接口转储就能
-触发。发给 netdev，单独一封，别和 qcom 的东西放在一起。
+触发；本机在 gnome-shell 枚举 link 时实际踩到过。**但具体是哪个 parent
+仍未定位**：主线常见路径（u_ether、WWAN、DSA、mac80211、CAN、IPA 等）都在
+parent 注册后才建 netdev，u_ether 的旧生命周期问题也已用 `device_move()`
+修掉。先不要发；在设备上抓一次 kernel-ark 的
+`RTNL: netdev ... has an unnamed parent device` 诊断，确认是 in-tree 还是
+下游驱动，再决定发 netdev 还是只留作下游兜底。
 
 ## 要证据，或者要系列
 
@@ -74,9 +95,14 @@ DTS 表达出来。这和“有没有使用者”是同一件事。
 
 ## 现在做的
 
-先把 `wcd938x` 这一条按主线的写法整理、发出去。它不依赖设备树，也能让
-维护者看到我们确实在修公共代码，而不是只发板级支持。
+先把 `wcd938x` 的 RX 检查作为 `eedf01508d86` 的 follow-up 发出去。它不依赖
+设备树，也能让维护者看到我们确实在修公共代码，而不是只发板级支持。
+
+`ucsi` 不再单独发：v3 `3/7` 已包含同一检查，接下来是 review 和真机验证。
+`rtnetlink` 先 HOLD：抓出具体 parent、确认主线有可复现路径后再发；不要把它
+说成已经定位的驱动缺陷，也不要拿它当第一次提交的练手。
 
 同时开始 liuqin 的设备树工作：先确定是复用 `sm8450.dtsi` 加板级覆盖，还是
 需要单独的 SoC 文件；这个决定会影响 UFS 850、PCIe PHY、面板和音频板级数据
-怎么组织。
+怎么组织。面板和触摸必须按模块拆 DTS，不能用一个 compatible 加运行时分支
+糊过去；具体见 [`BOARD-SERIES.zh-CN.md`](BOARD-SERIES.zh-CN.md)。
