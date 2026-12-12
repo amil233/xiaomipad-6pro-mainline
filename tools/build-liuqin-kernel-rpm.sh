@@ -67,8 +67,11 @@ rpm_release() {
 	# shellcheck disable=SC2012
 	rpm_file=$(ls -t "$out_dir"/$pkg_name-*.aarch64.rpm 2>/dev/null | head -1)
 	[ -n "$rpm_file" ] || die "no RPM in $out_dir; run the build action first"
-	release=$(rpm -qp --provides "$rpm_file" 2>/dev/null |
-		sed -n 's/^kernel-uname-r = //p' | head -1)
+	# The exact release contains '-' and cannot be represented as an RPM
+	# versioned Provides.  Read it from the module path in the package payload
+	# instead; that is the same string /usr/share/liuqin/kernel.release carries.
+	release=$(rpm -qp --qf '[%{FILENAMES}\n]' "$rpm_file" 2>/dev/null |
+		sed -n 's#^/usr/lib/modules/\([^/]*\)/.*#\1#p' | head -1)
 	[ -n "$release" ] || die "cannot read the kernel release from $rpm_file"
 }
 
@@ -122,7 +125,6 @@ Summary:        Xiaomi Pad 6 Pro (liuqin) kernel modules
 License:        GPL-2.0-only
 BuildArch:      aarch64
 AutoReqProv:    no
-Provides:       kernel-uname-r = $release
 %description
 Kernel modules and the release marker for the Xiaomi Pad 6 Pro (liuqin).
 The kernel image itself is flashed separately as boot.img; this package only
