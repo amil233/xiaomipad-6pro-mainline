@@ -85,6 +85,13 @@ build_rpm() {
 	else
 		extra=${release#*-}
 	fi
+	# The exact kernel release stays in Provides/kernel.release, but RPM's
+	# Version/Release fields do not allow '-'.  Replace every illegal
+	# character while keeping the value recognizable.
+	rpm_base=$(printf '%s' "$base" | tr -c 'A-Za-z0-9._+~' '.')
+	rpm_extra=$(printf '%s' "$extra" | tr -c 'A-Za-z0-9._+~' '.')
+	[ -n "$rpm_base" ] && [ -n "$rpm_extra" ] ||
+		die "cannot derive RPM version/release from $release"
 
 	stage=$out_dir/stage
 	# 只清自己这次的中间产物：OUT 目录里可能还有另一个包。
@@ -109,8 +116,8 @@ build_rpm() {
 %define _build_id_links none
 
 Name:           $pkg_name
-Version:        $base
-Release:        0.1.$extra
+Version:        $rpm_base
+Release:        $rpm_extra
 Summary:        Xiaomi Pad 6 Pro (liuqin) kernel modules
 License:        GPL-2.0-only
 BuildArch:      aarch64
@@ -129,15 +136,15 @@ cp -a $stage/. %{buildroot}/
 /usr/share/liuqin/kernel-modules.manifest
 EOF
 
-	say "building $pkg_name-$base-0.1.$extra.aarch64.rpm"
+	say "building $pkg_name-$rpm_base-$rpm_extra.aarch64.rpm"
 	rpmbuild -bb --quiet \
 		--define "_topdir $out_dir/rpmbuild" \
 		"$spec" >"$out_dir/rpmbuild.log" 2>&1 ||
 		{ tail -40 "$out_dir/rpmbuild.log" >&2; die 'rpmbuild failed'; }
-	mv "$out_dir/rpmbuild/RPMS/aarch64/$pkg_name-$base-0.1.$extra.aarch64.rpm" "$out_dir/" ||
+	mv "$out_dir/rpmbuild/RPMS/aarch64/$pkg_name-$rpm_base-$rpm_extra.aarch64.rpm" "$out_dir/" ||
 		die 'rpmbuild reported success but produced no RPM'
 	rm -rf "$out_dir/stage" "$out_dir/rpmbuild" "$out_dir/$pkg_name.spec"
-	say "rpm: $out_dir/$pkg_name-$base-0.1.$extra.aarch64.rpm"
+	say "rpm: $out_dir/$pkg_name-$rpm_base-$rpm_extra.aarch64.rpm"
 }
 
 # --- install -----------------------------------------------------------------
