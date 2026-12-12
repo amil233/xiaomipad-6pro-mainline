@@ -113,7 +113,7 @@ fi
 charger_mode=${LIUQIN_CHARGER_MODE:-auto}
 mkdir -p "$out_dir"
 
-LIUQIN_STORAGE_MODE=persistent LIUQIN_ROOT_PROFILE=fedora LIUQIN_EMBED_ROOTFS=0 \
+LIUQIN_STORAGE_MODE=persistent LIUQIN_ROOT_PROFILE=fedora \
 	EXPECTED_RELEASE="$release" \
 	LIUQIN_CHARGER_MODE="$charger_mode" \
 	ROOTFS=none SOURCE_DATE_EPOCH="$source_epoch" SLOT_SUCCESS_GCC="$slot_cc" \

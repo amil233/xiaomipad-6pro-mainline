@@ -266,7 +266,7 @@ storage_identity_ok() {
 
 # 准入只看四件事，都是这份镜像自己保证的：标记文件、systemd、boot.img 里钉
 # 住的 kernel release 和根里的一致、对应的 modules.dep 在。发行版文件清单和
-# 桌面应用的检查属于 Ubuntu 那条线，这里不重复。
+# 发行版文件清单和桌面应用检查属于发行版层，这里不重复。
 storage_reject() {
 	log "persistent root rejected: $1"
 	return 1
@@ -607,9 +607,34 @@ storage_prepare_persistent_root() {
 # the BLKROSET flag: storage_prepare_persistent_root clears it alongside the
 # root's, because systemd cannot mount a write-protected block device
 # read-write however correct the fstab entry is.
+storage_mark_slot_success() {
+	if [ "${LIUQIN_INIT_STORAGE_TEST_ONLY:-0}" = 1 ]; then
+		return 0
+	fi
+	slot_from_cmdline "$(cat /proc/cmdline)" || {
+		log "critical: refusing a persistent root handoff without a usable androidboot.slot_suffix"
+		return 1
+	}
+	if /bin/liuqin-mark-slot-successful --check "$slot_suffix"; then
+		log "persistent root release: slot $slot_suffix was already successful"
+		return 0
+	fi
+	if /bin/liuqin-mark-slot-successful --mark "$slot_suffix" &&
+		/bin/liuqin-mark-slot-successful --check "$slot_suffix"; then
+		log "persistent root release: slot $slot_suffix marked successful"
+		return 0
+	fi
+	log "critical: persistent root is valid but slot $slot_suffix success check/update failed"
+	return 1
+}
+
 storage_switch_persistent_root() {
 	if ! storage_snapshot_persistent_ok "$storage_dev_root"; then
 		log "persistent root UFS state changed before switch_root"
+		storage_abort || ufs_safe=false
+		return 1
+	fi
+	if ! storage_mark_slot_success; then
 		storage_abort || ufs_safe=false
 		return 1
 	fi
@@ -638,14 +663,13 @@ storage_switch_persistent_root() {
 		return 1
 	fi
 
-	# The stage-1 DHCP daemon has the deleted initramfs as its root after
-	# switch_root. Kill it only after every fallible move completed. Run the
-	# new root's BusyBox under chroot because /proc has already moved there.
-	if [ -f /run/udhcpd.pid ]; then
-		kill "$(cat /run/udhcpd.pid)" 2>/dev/null || true
-	fi
-	chroot "$storage_newroot" /usr/local/bin/busybox \
-		killall telnetd udhcpd 2>/dev/null || true
+	# The stage-1 daemons have the deleted initramfs as their root after
+	# switch_root.  Kill the PIDs we started; /run is not moved, so this does
+	# not depend on the new root's BusyBox or on /proc.
+	for pidfile in /run/telnetd.pid /run/udhcpd.pid; do
+		[ -f "$pidfile" ] || continue
+		kill "$(cat "$pidfile")" 2>/dev/null || true
+	done
 	if ! storage_snapshot_persistent_ok "$storage_newroot/dev"; then
 		log "persistent root UFS state changed immediately before switch_root"
 		# /dev has moved, so restore it before the normal abort path tries to
@@ -699,7 +723,15 @@ mdev -s
 
 log "waiting for SCSI/UFS block devices and marking them read-only"
 found_block=false
-for attempt in 1 2 3 4 5 6 7 8 9 10; do
+storage_wait_attempts=${LIUQIN_STORAGE_WAIT_ATTEMPTS:-30}
+case $storage_wait_attempts in
+''|*[!0-9]*|0)
+	log "warning: invalid LIUQIN_STORAGE_WAIT_ATTEMPTS; using 30"
+	storage_wait_attempts=30
+	;;
+esac
+attempt=1
+while [ "$attempt" -le "$storage_wait_attempts" ]; do
 	mdev -s
 	for blockdev_path in /dev/sd*; do
 		[ -b "$blockdev_path" ] || continue
@@ -709,6 +741,12 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
 		fi
 	done
 	sleep 1
+	# Wait at most the configured number of seconds, but do not spend the
+	# whole timeout once the disk and at least one partition are visible.
+	if [ "$found_block" = true ] && ls /dev/sd*[0-9]* >/dev/null 2>&1; then
+		break
+	fi
+	attempt=$((attempt + 1))
 done
 
 ufs_safe=false
@@ -751,7 +789,7 @@ if [ "$charger_boot" = true ]; then
 		charger_marker_ok=true
 	fi
 	if [ "$charger_marker_ok" = true ]; then
-		log "charger boot: entering read-only low-power hold before stage 2"
+		log "charger boot: entering read-only low-power hold before the persistent root"
 		exec /bin/liuqin-charger-mode
 		log "critical: charger-mode process returned; refusing normal boot"
 	else
@@ -941,7 +979,14 @@ start_stage1_telnet() {
 	stage1_start_udhcpd ||
 		log "warning: udhcpd did not start; the host must configure 192.168.7.1/24 itself"
 	log "development-only unauthenticated shell: telnet 192.168.7.2 2323"
-	telnetd -b 192.168.7.2:2323 -l /bin/sh
+	# Keep the daemon in the foreground of the background job so its PID is
+	# known.  After switch_root we kill that PID directly; no rootfs BusyBox
+	# or /proc lookup is needed.
+	if [ -f /run/telnetd.pid ]; then
+		kill "$(cat /run/telnetd.pid)" 2>/dev/null || true
+	fi
+	telnetd -F -b 192.168.7.2:2323 -l /bin/sh &
+	echo $! >/run/telnetd.pid
 }
 
 if [ -n "$udc_name" ]; then
@@ -972,33 +1017,7 @@ fi
 
 if [ "$storage_mode" = persistent ] && [ "$ufs_safe" = true ]; then
 	if storage_prepare_persistent_root; then
-		slot_success_ok=true
-		# Mark the slot this boot actually came from.  The dual layout
-		# boots Ubuntu from slot A and only reaches slot B when the
-		# bootloader has fallen back to the copy kept in boot_b; the
-		# Linux-only layout boots it from slot B.  So the suffix -- not a
-		# constant -- decides.  A cmdline without a usable suffix means the
-		# ABL A/B state cannot be reasoned about, and a persistent handoff
-		# that never marks the slot successful would be rolled back by the
-		# retry counter: refuse instead.
-		if slot_from_cmdline "$(cat /proc/cmdline)"; then
-			if /bin/liuqin-mark-slot-successful --check "$slot_suffix"; then
-				log "persistent root release: slot $slot_suffix was already successful"
-			elif /bin/liuqin-mark-slot-successful --mark "$slot_suffix" &&
-				/bin/liuqin-mark-slot-successful --check "$slot_suffix"; then
-				log "persistent root release: slot $slot_suffix marked successful"
-			else
-				log "critical: persistent root is valid but slot $slot_suffix success check/update failed"
-				slot_success_ok=false
-			fi
-		else
-			log "critical: refusing a persistent root handoff without a usable androidboot.slot_suffix"
-			slot_success_ok=false
-		fi
-		if [ "$slot_success_ok" != true ]; then
-			storage_abort || ufs_safe=false
-			[ "$ufs_safe" != true ] || [ ! -e /sys/class/net/usb0 ] || start_stage1_telnet
-		elif ! storage_switch_persistent_root; then
+		if ! storage_switch_persistent_root; then
 			if [ "$storage_fallback_safe" = true ]; then
 				storage_lock_all || ufs_safe=false
 			else
@@ -1016,170 +1035,6 @@ if [ "$storage_mode" = persistent ] && [ "$ufs_safe" = true ]; then
 		fi
 		[ "$ufs_safe" != true ] || [ ! -e /sys/class/net/usb0 ] || start_stage1_telnet
 	fi
-fi
-
-# ---------------------------------------------------------------------------
-# Stage 2: hand the root filesystem over to Ubuntu Base 26.04.
-#
-# The whole root lives in RAM and no block device is ever mounted: the initramfs
-# carries /rootfs.squashfs, which becomes the read-only lower layer of an
-# overlay whose upper layer is a tmpfs. That is the *only* way to get a real
-# distribution onto this tablet without writing to it.
-#
-# Everything above stays exactly as it was, and everything below is optional:
-# any failure here returns and leaves the diagnostic shell and the telnet
-# channel of the previous images untouched, so the device is never less
-# debuggable than it was. Stage 2 is also gated on the read-only guard having
-# passed -- if UFS is not fail-closed we do not go looking for a nicer shell, we
-# stop where the evidence is.
-# ---------------------------------------------------------------------------
-
-loopdev=
-
-stage2_cleanup() {
-	umount /newroot 2>/dev/null || true
-	umount /mnt/rw 2>/dev/null || true
-	umount /mnt/lower 2>/dev/null || true
-	if [ -n "$loopdev" ]; then
-		losetup -d "$loopdev" 2>/dev/null || true
-		loopdev=
-	fi
-}
-
-stage2() {
-	rootfs_image=/rootfs.squashfs
-
-	if [ ! -f "$rootfs_image" ]; then
-		log "stage 2: $rootfs_image is not in this initramfs"
-		return 1
-	fi
-
-	mkdir -p /mnt/lower /mnt/rw /newroot
-
-	# An explicit loop device is worth the two extra lines: it names the thing
-	# in dmesg and in /proc/mounts, so a squashfs that fails to mount is
-	# distinguishable from one that was never attached.
-	loopdev=$(losetup -f 2>/dev/null || true)
-	if [ -n "$loopdev" ] && losetup -r "$loopdev" "$rootfs_image" 2>/dev/null; then
-		log "stage 2: $rootfs_image attached to $loopdev"
-		mount_source=$loopdev
-		mount_options=ro
-	else
-		loopdev=
-		log "stage 2: no free loop device; letting mount find one"
-		mount_source=$rootfs_image
-		mount_options=ro,loop
-	fi
-
-	if ! mount -t squashfs -o "$mount_options" "$mount_source" /mnt/lower; then
-		log "stage 2: cannot mount the squashfs (is CONFIG_SQUASHFS_ZSTD=y?)"
-		stage2_cleanup
-		return 1
-	fi
-	# /sbin and /usr/sbin/init are both symlinks in this image and the second
-	# one is absolute, so -e on /mnt/lower/sbin/init would resolve against the
-	# *initramfs* root and always say no. Test what can be tested from here; the
-	# chroot probe further down tests the rest from inside the new root.
-	if [ ! -x /mnt/lower/usr/local/bin/busybox ] || [ ! -e /mnt/lower/etc/inittab ]; then
-		log "stage 2: the squashfs has no BusyBox or no /etc/inittab"
-		stage2_cleanup
-		return 1
-	fi
-
-	if ! mount -t tmpfs tmpfs /mnt/rw; then
-		log "stage 2: cannot mount the writable tmpfs layer"
-		stage2_cleanup
-		return 1
-	fi
-	mkdir -p /mnt/rw/upper /mnt/rw/work
-
-	if ! mount -t overlay overlay \
-		-o lowerdir=/mnt/lower,upperdir=/mnt/rw/upper,workdir=/mnt/rw/work \
-		/newroot; then
-		log "stage 2: cannot mount the overlay (is CONFIG_OVERLAY_FS=y, not =m?)"
-		stage2_cleanup
-		return 1
-	fi
-
-	# The squashfs already carries BusyBox; copy ours in only if it somehow
-	# does not, so that stage 2 never depends on a single build step.
-	if [ ! -x /newroot/usr/local/bin/busybox ]; then
-		mkdir -p /newroot/usr/local/bin
-		cp /bin/busybox /newroot/usr/local/bin/busybox
-		chmod 0755 /newroot/usr/local/bin/busybox
-		log "stage 2: supplied BusyBox from the initramfs"
-	fi
-
-	# switch_root execs from PID 1, so a failed exec kills init and panics the
-	# kernel -- there is no catching it afterwards. Run the new root's BusyBox
-	# under chroot first: that exercises the same file through the same overlay,
-	# and a wrong architecture, a broken image or a missing binary fails here,
-	# where returning is still possible.
-	if ! chroot /newroot /usr/local/bin/busybox true; then
-		log "stage 2: the new root cannot execute its own BusyBox"
-		stage2_cleanup
-		return 1
-	fi
-	if ! chroot /newroot /usr/local/bin/busybox test -x /sbin/init; then
-		log "stage 2: /sbin/init is not executable inside the new root"
-		stage2_cleanup
-		return 1
-	fi
-
-	mkdir -p /newroot/proc /newroot/sys /newroot/dev /newroot/mnt/lower /newroot/mnt/rw
-
-	log "stage 2: switching root into Ubuntu Base 26.04"
-
-	# Last log line that can be seen: /dev goes away with the move below, and
-	# with it /dev/console and /dev/kmsg.
-	moved=
-	move_failed=false
-	for mountpoint in /mnt/lower /mnt/rw /proc /sys /dev; do
-		if mount -o move "$mountpoint" "/newroot$mountpoint"; then
-			moved="$mountpoint $moved"
-		else
-			move_failed=true
-			break
-		fi
-	done
-	if [ "$move_failed" = true ]; then
-		for mountpoint in $moved; do
-			mount -o move "/newroot$mountpoint" "$mountpoint" 2>/dev/null || true
-		done
-		log "stage 2: cannot move the kernel filesystems into the new root"
-		stage2_cleanup
-		return 1
-	fi
-
-	# The stage-1 daemons must not survive: after switch_root their root
-	# directory is the deleted initramfs, so a telnet session would land in an
-	# empty filesystem, and they would hold 192.168.7.2:2323 against the copies
-	# Ubuntu is about to start.
-	#
-	# This is deliberately the last statement before the exec, and it used to sit
-	# above the mount -o move loop. That placement was the single hole in
-	# "every stage-2 failure falls back to the telnet shell": when the move
-	# failed, the rollback above put the mounts back and returned, but telnetd
-	# and udhcpd were already dead, and that one grid square had nothing but the
-	# panel and the power button. Nothing below here can fail into a return.
-	#
-	# /proc moved into the new root a moment ago, so a plain `killall` would scan
-	# an empty directory and cheerfully report having killed nothing. Run the new
-	# root's BusyBox under chroot, where /proc is mounted again -- the same
-	# binary the probe above already executed. The pid file is read from /run,
-	# which is not in the move list and is therefore still ours.
-	if [ -f /run/udhcpd.pid ]; then
-		kill "$(cat /run/udhcpd.pid)" 2>/dev/null || true
-	fi
-	chroot /newroot /usr/local/bin/busybox killall telnetd udhcpd 2>/dev/null || true
-
-	exec switch_root /newroot /sbin/init
-}
-
-if [ "$ufs_safe" = true ]; then
-	stage2 || log "stage 2 failed; falling back to the diagnostic initramfs"
-else
-	log "stage 2 withheld: the read-only guard did not pass"
 fi
 
 log "pstore is available at /sys/fs/pstore; UFS was not mounted"

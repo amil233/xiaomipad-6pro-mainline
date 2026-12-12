@@ -66,7 +66,7 @@ jobs:
           pool=$PWD/project/device/firmware-pool
           OUT_DIR="$PWD/project/out/initramfs" \
           EXPECTED_RELEASE="$release" \
-          ROOTFS=none LIUQIN_STORAGE_MODE=persistent LIUQIN_EMBED_ROOTFS=0 \
+          ROOTFS=none LIUQIN_STORAGE_MODE=persistent \
           LIUQIN_ROOT_PROFILE=fedora LIUQIN_CHARGER_MODE=1 \
           TOUCH_FIRMWARE_DIR="$pool/touch-nt36532/vendor/firmware" \
           BT_FIRMWARE_DIR="$pool/bt-qca6490/vendor/bt_firmware/image" \

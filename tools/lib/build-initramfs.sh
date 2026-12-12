@@ -5,28 +5,19 @@ umask 022
 
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 busybox=${BUSYBOX:-"$project_root/tools/local/busybox-arm64/usr/bin/busybox"}
-# Explicitly select a stage-2 image, or ROOTFS=none for a persistent root.
-if [ -z "${ROOTFS+isset}" ]; then
-	echo "error: ROOTFS is not set, and it has no default." >&2
-	echo "       ROOTFS=out/rootfs/rootfs.squashfs" >&2
-	echo "           the two-stage image: initramfs + Ubuntu Base in RAM" >&2
-	echo "       ROOTFS=none" >&2
-	echo "           no embedded stage-2 image" >&2
+# This Fedora initramfs is stage 1 only.  There is no embedded Ubuntu/Base
+# squashfs and no overlay: the persistent root comes from UFS.
+if [ "${ROOTFS:-}" != none ]; then
+	echo "error: this Fedora initramfs requires ROOTFS=none" >&2
+	echo "       there is no embedded stage-2 root filesystem on this branch" >&2
 	exit 1
 fi
-rootfs=$ROOTFS
-if [ "$rootfs" = none ]; then
-	rootfs=
-elif [ -z "$rootfs" ]; then
-	echo "error: ROOTFS is set but empty, which is the trap this check exists" >&2
-	echo "       for. Write ROOTFS=none to ask for the stage-1-only image." >&2
-	exit 1
-fi
-# The touchscreen firmware has to be here and not only in the stage-2 rootfs.
+
+# The touchscreen firmware has to be here and not only in the persistent rootfs.
 # nvt_ts_probe() queues Boot_Update_Firmware with zero delay, so request_firmware()
 # runs while the initramfs is still the root filesystem -- long before the
 # squashfs is even attached to a loop device. The retry that would eventually
-# find it in the rootfs is the ESD watchdog, and that only fires once the driver
+# find it in the persistent root is the ESD watchdog, and that only fires once the driver
 # has decided the controller is alive, which it cannot do if the first download
 # never happened. Half a megabyte against a 32 MB initramfs buys certainty.
 touch_firmware_dir=${TOUCH_FIRMWARE_DIR:-"$project_root/tools/local/firmware-liuqin/touch-nt36532/vendor/firmware"}
@@ -83,30 +74,6 @@ source_dir="$project_root/initramfs"
 out_dir=${OUT_DIR:-"$project_root/out/initramfs-liuqin"}
 source_epoch=${SOURCE_DATE_EPOCH:-0}
 storage_mode=${LIUQIN_STORAGE_MODE:-readonly}
-embed_rootfs=${LIUQIN_EMBED_ROOTFS:-1}
-root_profile=${LIUQIN_ROOT_PROFILE:-fedora}
-case $storage_mode in
-readonly|persistent) ;;
-*)
-	echo "error: LIUQIN_STORAGE_MODE must be readonly or persistent, not: $storage_mode" >&2
-	exit 1
-	;;
-esac
-case $embed_rootfs in
-0|1) ;;
-*)
-	echo "error: LIUQIN_EMBED_ROOTFS must be 0 or 1, not: $embed_rootfs" >&2
-	exit 1
-	;;
-esac
-if [ "$embed_rootfs" = 0 ] && [ "$storage_mode" != persistent ]; then
-	echo "error: a rootfs-free initramfs is only valid in persistent mode" >&2
-	exit 1
-fi
-case $root_profile in
-fedora) ;;
-*) echo "error: LIUQIN_ROOT_PROFILE must be fedora on this branch" >&2; exit 1 ;;
-esac
 if [ "$root_profile" = fedora ] && [ "$storage_mode" != persistent ]; then
 	echo "error: the $root_profile root profile requires persistent mode" >&2
 	exit 1
@@ -169,12 +136,6 @@ if [ "$(dd if="$wlan_board_file" bs=4 count=1 2>/dev/null | od -An -tx1 | tr -d 
 	exit 1
 fi
 
-if [ -n "$rootfs" ] && [ ! -r "$rootfs" ]; then
-	echo "error: stage-2 root filesystem is unavailable: $rootfs" >&2
-	echo "       pass ROOTFS=none to ask for the stage-1-only image." >&2
-	echo "       build the stage-1-only diagnostic initramfs." >&2
-	exit 1
-fi
 
 # boot.img 和 rootfs 是分别刷进去的。这里把这次构建的内核版本号钉进
 # initramfs，stage 1 拿它和根里的 /usr/share/liuqin/kernel.release 比，不一致
@@ -328,7 +289,7 @@ for firmware_name in regulatory.db regulatory.db.p7s; do
 done
 
 # DRM/GPU and all three PAS remoteprocs probe before /init can switch_root.
-# Mirror the exact stage-2 layout here so neither side depends on probe timing.
+# Put the files at the paths the persistent root also uses.
 mkdir -p "$staging/lib/firmware/qcom/sm8475/liuqin"
 cp "$gpu_firmware_dir/a730_zap.mbn" \
 	"$staging/lib/firmware/qcom/sm8475/liuqin/a730_zap.mbn"
@@ -336,20 +297,14 @@ cp "$gpu_firmware_dir/a730_sqe.fw" "$gpu_firmware_dir/gmu_gen70000.bin" \
 	"$staging/lib/firmware/qcom/"
 cp "$dsp_firmware_dir"/* "$staging/lib/firmware/qcom/sm8475/liuqin/"
 
-if [ -n "$rootfs" ] && [ "$embed_rootfs" = 1 ]; then
-	mkdir -p "$staging/mnt/lower" "$staging/mnt/rw" "$staging/newroot"
-	cp "$rootfs" "$staging/rootfs.squashfs"
-	chmod 0644 "$staging/rootfs.squashfs"
-fi
-
 # `ln` and `udhcpd` were used by the init script long before they were linked
-# here: the Ubuntu BusyBox is built with the standalone shell, so its own `sh`
+# here: the initramfs BusyBox is built with the standalone shell, so its own `sh`
 # dispatches applets it cannot find in PATH. That is a property of one vendor's
 # build, not of BusyBox, and nothing outside `sh` gets it -- so link every applet
 # the init script names.
-for applet in basename blockdev cat chmod chroot cp cttyhack cut dmesg findfs \
-	hostname ip kill killall ln losetup ls mkdir mount poweroff readlink reboot \
-	setsid sh sha256sum sleep stat switch_root sync telnetd udhcpd umount; do
+for applet in basename blockdev cat cttyhack findfs hostname ip kill ln ls \
+	mkdir mount readlink setsid sh sleep stat switch_root telnetd udhcpd \
+	umount; do
 	ln -s busybox "$staging/bin/$applet"
 done
 ln -s ../bin/busybox "$staging/sbin/mdev"
@@ -365,15 +320,10 @@ find "$staging" -exec touch -h -d "@$source_epoch" {} +
 gzip -n -9 "$raw_archive"
 mv "$raw_archive.gz" "$archive"
 
-if [ -n "$rootfs" ]; then
-	sha256sum "$archive" "$busybox" "$rootfs"
-else
-	sha256sum "$archive" "$busybox"
-fi
+sha256sum "$archive" "$busybox"
 printf 'bluetooth firmware: %s files\n' "$(printf '%s\n' "$bt_firmware_names" | wc -l)"
 printf 'initramfs: %s bytes\n' "$(stat -c %s "$archive")"
 printf 'initramfs: %s\n' "$archive"
 printf 'storage mode: %s\n' "$storage_mode"
-printf 'embedded rootfs: %s\n' "$embed_rootfs"
 printf 'root profile: %s\n' "$root_profile"
 printf 'charger mode: %s\n' "$charger_mode"
