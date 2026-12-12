@@ -173,12 +173,12 @@ Signed-off-by: Yan Junzhe <yan_kernel@163.com>
 - 设备日常仍用 kernel-ark 7.3.8；上游系列在 C（7.4 测试内核）上验证，
   不要直接替换 A。
 
-## 6. 临时 boot.img CI（`liuqin-sm8475-test`）
+## 6. 临时 boot.img CI（`liuqin-7.4-test`）
 
 为了在真机上验证 Phase A，另外建了一个**只用于测试**的分支：
 
-- `linux/liuqin-sm8475-test`，commit `15a70cdf125f`；
-- 基于 `liuqin-sm8475`，加上：
+- `linux/liuqin-7.4-test`，commit `4ae7bc74c6e3`；
+- 基于 `liuqin-sm8475-test`，加上整个 A–F 设备 delta：
   - 完整 liuqin board DTS（mdss/双 DSI/面板/背光）；
   - kernel-ark 版本的 NT36532 面板驱动和 KTZ8866 背光驱动；
   - `.github/workflows/liuqin-kernel.yml`，复用集成仓的
