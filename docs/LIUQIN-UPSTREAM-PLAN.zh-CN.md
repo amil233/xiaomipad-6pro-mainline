@@ -44,9 +44,9 @@ kernel-ark 的 `rebase-notes.txt` / `liuqin-migration.md` 的 Series A–F；
 
 | commit | 内容 |
 |---|---|
-| `f68ebc1447c9` | `dt-bindings: arm: qcom: document the Xiaomi Pad 6 Pro` |
-| `7d0eae033e22` | `arm64: dts: qcom: add SM8475 SoC support` |
-| `1c27d9553427` | `arm64: dts: qcom: add the Xiaomi Pad 6 Pro (basic)` |
+| `3636289d9b3a` | `dt-bindings: arm: qcom: document the Xiaomi Pad 6 Pro` |
+| `ca1d45f300ed` | `arm64: dts: qcom: add SM8475 SoC support` |
+| `c5ec5d3b0ac7` | `arm64: dts: qcom: add the Xiaomi Pad 6 Pro (basic)` |
 
 已做的检查：
 
@@ -177,7 +177,7 @@ Signed-off-by: Yan Junzhe <yan_kernel@163.com>
 
 为了在真机上验证 Phase A，另外建了一个**只用于测试**的分支：
 
-- `linux/liuqin-7.4-test`，commit `4ae7bc74c6e3`；
+- `linux/liuqin-7.4-test`，commit `bda4886d5a7b`；
 - 基于 `liuqin-sm8475-test`，加上整个 A–F 设备 delta：
   - 完整 liuqin board DTS（mdss/双 DSI/面板/背光）；
   - kernel-ark 版本的 NT36532 面板驱动和 KTZ8866 背光驱动；
