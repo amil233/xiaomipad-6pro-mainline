@@ -60,11 +60,9 @@ compatible = "xiaomi,liuqin-csot-nt36532", "novatek,nt36532";
 
 - 没有 `arch/arm64/boot/dts/qcom/sm8475.dtsi`，也没有任何 SM8475 板级 DTS；
 - `Documentation/devicetree/bindings/arm/qcom.yaml` 没有 `qcom,sm8475`；
-- 没有 `pinctrl-sm8475.c`，也没有 SM8475 的 TLMM binding；
-- 没有 `qcom,sm8475-pmic-glink` / `ucsi_glink` compatible；
-- 没有 SM8475 的 interconnect、cpufreq、UBWC 板级数据。
+- 没有 `qcom,sm8475` 的 UBWC/PD mapper/cpufreq 显式条目。
 
-**但设备驱动已经有一部分**（这也是“看起来像支持了”的原因）：
+**但 SoC 驱动已经够用，不需要先写新驱动**：
 
 | 块 | 主线状态 |
 |---|---|
@@ -74,18 +72,23 @@ compatible = "xiaomi,liuqin-csot-nt36532", "novatek,nt36532";
 | USB3-DP combo PHY | 有 `qcom,sm8475-qmp-usb3-dp-phy` |
 | 音频 sndcard | 有 `qcom,sm8475-sndcard` |
 | socinfo | 有 SM8475/SM8475P/SM8475_2 的 SoC ID |
+| UBWC / PD mapper / cpufreq | 可用 `qcom,sm8450` fallback，数据与 SM8475 相同 |
+| eUSB2 PHY / bwmon | 可用 `qcom,sm8550` / `qcom,sc7280` / `qcom,sdm845` fallback |
 
-**在途但未合并**：
+**不用等的在途系列**：
 
-- `pinctrl: qcom: Add SM8475 pinctrl driver` v2（Esteban Urrutia，
-  2026-08-02），之后没有 v3/合并记录；
-- `dt-bindings: soc: qcom: qcom,pmic-glink: Add compatible string for SM8475`
-  v4（2026-08-29），没有 maintainer 接收记录。
+- `pinctrl: qcom: Add SM8475 pinctrl driver` v2（Esteban，2026-08-02）：
+  Konrad 已明确说相对 SM8450 只有一个未使用的 pin 98 debug mux，系列不必要；
+  liuqin 也没有用 pin 98。直接用 `qcom,sm8450-tlmm`，删掉下游的
+  `&tlmm { compatible = "qcom,sm8475-tlmm"; }`。
+- `pmic-glink` v4（2026-08-29）：只是 binding 加
+  `qcom,sm8475-pmic-glink` → `qcom,sm8450-pmic-glink` fallback，且 changelog
+  还有 `EDITME`；首版直接用 sm8450 fallback 即可。
 
-**结论**：板级 DTS 不能先发。要么把 SM8475 SoC 支持作为独立系列先做
-（优先复用 `sm8450.dtsi`，只加需要的 override；同时补 `qcom,sm8475`
-binding 和 pinctrl compatible），要么等/参与上面两个在途系列。否则
-liuqin DTS 没有 `qcom,sm8475` 可依，reviewer 第一步就会问“SoC 描述在哪”。
+**结论**：SoC 前置不是大工程，最小系列是
+`qcom.yaml` + `sm8475.dtsi` + 一个 RPMH `LOW_SVS_L2` level；不需要新的
+pinctrl/pmic-glink 驱动。真正的阻塞在板级外设：面板、触摸、背光、键盘等
+驱动和真机验证。详细审计见 [`SM8475-PREREQ.zh-CN.md`](SM8475-PREREQ.zh-CN.md)。
 
 ## 1. 证据：原厂 V14.0.9.0 DTBO
 
@@ -200,7 +203,8 @@ NT36523 驱动（下游新增）目前按 cmdline 选固件。上游形状是：
 
 ## 7. 上游提交顺序
 
-1. SM8475 SoC 前置（`sm8475.dtsi`、pinctrl、pd_mapper 等）——独立系列。
+1. SM8475 SoC 前置（`qcom.yaml` + `sm8475.dtsi` + RPMH level）——独立系列；
+   不需要新的 pinctrl/pmic-glink 驱动。
 2. `dt-bindings: display: panel: add the liuqin NT36532 compatibles`。
 3. `drm/panel: nt36532: add the Xiaomi Pad 6 Pro panels`（两个 panel_info）。
 4. `Input: novatek: ...`（如果触摸驱动同批上游；否则留到后面）。

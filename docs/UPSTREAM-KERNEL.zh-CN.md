@@ -52,13 +52,20 @@ parent 注册后才建 netdev，u_ether 的旧生命周期问题也已用 `devic
 不能发，而是要先说清楚复现条件和“为什么别的平台不会回归”，否则维护者只能
 保守拒绝。`gpu_busy_percent` 是新增的 sysfs ABI，得先问 DRM 维护者要不要。
 
-其余和 SM8475 有关的都属于同一件事：**没有 liuqin 的设备树，就没有使用者。**
-pinctrl、pd_mapper、ubwc、cpufreq、UFS 850、PCIe PHY、面板描述、触摸、
-CS35L41 的 TDM、AudioReach 的 legacy TDM、电池、相机，全部卡在这里。
+SM8475 前置要分两类看：
+
+- **不需要新驱动**：pinctrl（只有一个未使用的 pin 98 debug mux，直接用
+  sm8450；Konrad 已明确说 Esteban 的 v2 不必要）；pd_mapper/ubwc/cpufreq
+  可先用 `qcom,sm8450` fallback；eUSB2/bwmon 可用 sm8550/sc7280/sdm845
+  fallback；pmic-glink 可用 sm8450 fallback。
+- **需要 DTS/实测**：UFS 850、PCIe PHY、面板描述、触摸、CS35L41 的 TDM、
+  AudioReach 的 legacy TDM、电池、相机。这些仍然卡在“没有 liuqin DTS
+  就没有使用者”。
 
 UFS 850 是最清楚的例子：主线的 `sm8450.dtsi` 把 unipro core clk 定在
 75–300 MHz，850 MHz 只出现在我们自己的 `sm8475.dtsi` 里。补丁本身没问题，
-问题是它单独发出去时，维护者会问“谁的控制器跑 850”。
+而且下游当前把 850 的 freq-table 注释掉了，所以它连“现在跑 850”都还
+不算；先留到 SoC/DTS 系列里，不要单发。
 
 ## 不该发
 
@@ -68,8 +75,9 @@ reserved-memory、`pmic_glink` 的 PDR 处理、`dwc3` 的用户态 role switch�
 `audioreach` 的 S24 容器，主线都已有等价实现。`lpass` 的 PM clock 顺序被
 `for-7.5` 的 runtime PM 系列取代，继续维护只会和上游分叉。
 
-别人在发：`serial: qcom-geni` 的挂起 IRQ、SM8475 的 pinctrl 和 pmic-glink
-compatible 都有人在推。去验证、去 review，比再发一份有用。
+别人在发：`serial: qcom-geni` 的挂起 IRQ 仍有人在推；SM8475 的 pinctrl v2
+已被 Konrad 认为不必要，pmic-glink v4 只是 binding fallback 且有
+`EDITME`。这两条不用等，也不要去重发。
 
 本地策略：QSEECOM TEE 是另一个子系统，QSEECOM 的 ABI 和安全模型要单独谈；
 FPC1264 是 OEM 用户态接口；ktz8866 的双芯片靠文件作用域指针镜像寄存器，
