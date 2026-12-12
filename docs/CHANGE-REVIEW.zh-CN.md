@@ -1,6 +1,6 @@
 # liuqin 7.4 测试树逐文件改动审查
 
-审查对象：`linux/liuqin-7.4-test`，相对 7.4 上游 `b3b75d4f18`，共 88 个文件。
+审查对象：`linux/liuqin-7.4-test`，相对 7.4 上游 `b3b75d4f18`，共 89 个文件。
 
 审查标准：
 
@@ -50,6 +50,7 @@
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_hw_mdss.h` | +1/-1 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c` | +56/-0 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c` | +11/-2 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
+| `drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c` | +1/-0 | bonded DSI 首次 enable 写 PLL_SYSTEM_MUXES；Xu Qianhui v3 | 只影响 bonded DSI；保留 7.4 refcount | UPSTREAM-PENDING |
 | `drivers/gpu/drm/msm/dsi/dsi_host.c` | +49/-18 | DSI DSC slice/双 DSI tx buffer（B9） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/msm_gem_submit.c` | +13/-4 | 大 submit vmalloc 回退（B5） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/msm_gpu.c` | +39/-0 | GPU busy/devfreq（B4） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
@@ -143,9 +144,27 @@ if (!regmap)
 
 这正是之前 Sashiko 指出、已经撤回的 wcd v1：跳过 RX 状态复查，返回值也不对。已回到 7.4 实现。以后如果恢复修复，应使用正确的 codec regmap/复查循环，而不是 early return。
 
-### 2.3 dsi_phy 删掉了 7.4 PLL refcount（已回退）
+### 2.3 bonded dual-DSI：用 Qianhui Xu v3 的 PLL_SYSTEM_MUXES 修复
 
-设备版本删除了 `msm_dsi_phy::pll_data`，并移除了 7nm PLL 的 enable count/锁。这是 7.4 的共享 PHY 生命周期代码，不应为了 liuqin 整体回退。已回到 7.4；如果 bonded dual-DSI 实测有问题，再做最小、可解释的修正。
+7.3 上 liuqin 必须启用 bonded DSI，否则屏幕不亮。7.4 主线里的
+`44784327815b` 回退了 `93c97bc8d85d`，因为旧修复破坏了非 bonded 的
+clock divider；但回退后 `PLL_SYSTEM_MUXES` 在首次 PHY enable 时不会被
+写成 0xc0，bonded 面板会黑屏。
+
+**Junjie Cao 的 NT36532 v3 不能解决这个问题**：它负责面板数据、双 DSI
+attach 和 DSC，不会编程 PHY 的 `PLL_SYSTEM_MUXES`。主线面板驱动和 PHY
+修复是两件事。
+
+已在测试树采用 Xu Qianhui 的 v3（Reviewed-by: Dmitry Baryshkov，
+Tested-by: Jianfeng Liu，Xiaomi Pad 5 Pro 同类型 bonded 面板）：
+
+```c
+writel(0xc0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
+```
+
+位置在 `dsi_7nm_phy_enable()` 的 CTRL_0 上电写之后、同一把锁内；
+`pll_enable_cnt`/`pll_data` 和 7.4 的 refcount 全部保留，因此不会重新
+引入当初导致 revert 的非 bonded 回归。commit `8f041bd21173`。
 
 ### 2.4 of/platform 是 no-op（已删）
 

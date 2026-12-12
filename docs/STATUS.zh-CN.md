@@ -34,6 +34,7 @@ Fedora 45 KDE Plasma Mobile 单系统，设备已达到日常可用。
 | [`FULL-PORT-AUDIT.zh-CN.md`](FULL-PORT-AUDIT.zh-CN.md) | 全量 7.4 port 的上游回归审计与测试树例外 |
 | [`AI-SKILLS-NOTES.zh-CN.md`](AI-SKILLS-NOTES.zh-CN.md) | Sasha Levin 的 kernel agent skills 与本地合规规则 |
 | [`CHANGE-REVIEW.zh-CN.md`](CHANGE-REVIEW.zh-CN.md) | 7.4 测试树逐文件改动、影响和理由 |
+| [`MISSING-SUPPORT.zh-CN.md`](MISSING-SUPPORT.zh-CN.md) | 尚未加入的驱动/功能（不含相机/指纹） |
 | [`UPSTREAM-USERSPACE.zh-CN.md`](UPSTREAM-USERSPACE.zh-CN.md) | UCM / 传感器用户态 / 拓扑 / 固件 / Fedora 打包的上游化方案 |
 | [`ROADMAP.zh-CN.md`](ROADMAP.zh-CN.md) | 当前优先级、三项迁移、工作区整理 |
 | [`KERNEL-WORKFLOW.zh-CN.md`](KERNEL-WORKFLOW.zh-CN.md) | git + b4 内核工作流 |
