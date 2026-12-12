@@ -146,9 +146,8 @@ if (!regmap)
 
 ### 2.3 bonded dual-DSI：用 Qianhui Xu v3 的 PLL_SYSTEM_MUXES 修复
 
-7.3 上 liuqin 必须启用 bonded DSI，否则屏幕不亮。7.4 主线里的
-`44784327815b` 回退了 `93c97bc8d85d`，因为旧修复破坏了非 bonded 的
-clock divider；但回退后 `PLL_SYSTEM_MUXES` 在首次 PHY enable 时不会被
+7.3 上 liuqin 必须启用 bonded DSI，否则屏幕不亮。`44784327815b` 在 v7.3-rc1 回退了 `93c97bc8d85d`，因为旧修复破坏了
+非 bonded 的 clock divider；v7.3.8 和 v7.4 都继承了这个回退。回退后 `PLL_SYSTEM_MUXES` 在首次 PHY enable 时不会被
 写成 0xc0，bonded 面板会黑屏。
 
 **Junjie Cao 的 NT36532 v3 不能解决这个问题**：它负责面板数据、双 DSI
@@ -164,7 +163,7 @@ writel(0xc0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
 
 位置在 `dsi_7nm_phy_enable()` 的 CTRL_0 上电写之后、同一把锁内；
 `pll_enable_cnt`/`pll_data` 和 7.4 的 refcount 全部保留，因此不会重新
-引入当初导致 revert 的非 bonded 回归。commit `8f041bd21173`。
+引入当初导致 revert 的非 bonded 回归。commit `ae0261861e56`。
 
 ### 2.4 of/platform 是 no-op（已删）
 
