@@ -24,12 +24,13 @@ kernel-ark 7.3.8 的已验证内核为准。
 ## 1. 已完成（本地提交，未发送）
 
 分支：`linux/liuqin-sm8475`，基于 `master`（`b3b75d4f18`）。
+生成的 patch/cover：`out/liuqin-sm8475/`。
 
 | commit | 内容 |
 |---|---|
 | `f68ebc1447c9` | `dt-bindings: arm: qcom: document the Xiaomi Pad 6 Pro` |
 | `7d0eae033e22` | `arm64: dts: qcom: add SM8475 SoC support` |
-| `1ef4e40655d5` | `arm64: dts: qcom: add the Xiaomi Pad 6 Pro (basic)` |
+| `1c27d9553427` | `arm64: dts: qcom: add the Xiaomi Pad 6 Pro (basic)` |
 
 已做的检查：
 
