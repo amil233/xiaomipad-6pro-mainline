@@ -79,3 +79,13 @@ b4 mbox -o /tmp/thread <lore-message-id>
 - Dawid CS35L41 PLL v2：<https://lore.kernel.org/all/20261207-work-cs35l41-pll-v2-v2-0-da06f19d6e5c@dawidwrobel.com/>
 - Jiekai dual-DSI v4：<https://lore.kernel.org/all/010601a2546fda37-79377757-e4fa-4931-ac42-0ddf83c7dbbc-000000@ap-northeast-1.amazonses.com/>
 - Pengyu KTZ8866 双芯片：<https://lore.kernel.org/all/20250407095119.588920-1-mitltlatltl@gmail.com/>
+
+## 5. 测试树例外的跟进状态（2026-12-12）
+
+| 项 | 上游/邮件列表状态 | 动作 |
+|---|---|---|
+| E8 `sc8280xp` liuqin TDM 机器数据 | 没有 liuqin TDM series；只有 Dawid 的 CS35L41 PLL（不是 TDM） | 从 7.4 `sc8280xp.c` 出发，只加 liuqin TDM hunk，保留 `snd_init`/`nord_snd_init` |
+| E9 legacy TDM sink `0x0700100e` | lore 搜 `0x0700100e`/`legacy TDM` 无结果；7.4 只有 Audio-IF 路径 | 单独做 E9，不混进 E8；等有固件/实测再发 |
+| NT36532 liuqin 面板 | 主线已有 Junjie Cao 的 NT36532 v3；没有 liuqin series | 以主线驱动为 base，加 Tianma/CSOT panel data，删 module 参数 |
+
+这三项都不需要等别人先发；但每次重做前重新查一遍 lore，防止期间有人提交。

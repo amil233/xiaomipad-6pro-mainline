@@ -177,7 +177,7 @@ Signed-off-by: Yan Junzhe <yan_kernel@163.com>
 
 为了在真机上验证 Phase A，另外建了一个**只用于测试**的分支：
 
-- `linux/liuqin-7.4-test`，commit `563dc21f4bd2`；
+- `linux/liuqin-7.4-test`，commit `4548a354ae24`；
 - 基于 `liuqin-sm8475-test`，加上整个 A–F 设备 delta：
   - 完整 liuqin board DTS（mdss/双 DSI/面板/背光）；
   - kernel-ark 版本的 NT36532 面板驱动和 KTZ8866 背光驱动；
