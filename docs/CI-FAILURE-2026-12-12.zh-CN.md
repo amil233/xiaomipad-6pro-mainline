@@ -144,3 +144,39 @@ build-liuqin-kernel-rpm: no consistent kernel artifact
 commit：`88cf2315c51c`。
 
 这个修复保持了“容器只挂 /work”的边界，没有为了 RPM 去扩大容器挂载。
+
+## 第四次：RPM Release 里出现 '-'
+
+错误：
+
+```text
+error: line 8: Illegal char '-' (0x2d) in:
+Release:        0.1.rc6-g88cf2315c51c-g88cf2315c51c
+```
+
+两个独立问题叠在一起：
+
+1. `CONFIG_LOCALVERSION_AUTO=y` 已经会追加 `-g<sha>`，workflow 又手动传了
+   `LOCALVERSION="-g<sha>"`，所以出现两个 `-g<sha>`；
+2. RPM 的 `Version`/`Release` 字段不允许 `-`，而脚本把 kernel release
+   的后半段直接塞进 `Release`。
+
+修复：
+
+- workflow 改用 `LOCALVERSION="-liuqin-test"`，让 `setlocalversion` 只追加
+  一次 commit；
+- RPM 脚本只对 `Version`/`Release` 做字符替换：
+
+```sh
+rpm_base=$(printf '%s' "$base" | tr -c 'A-Za-z0-9._+~' '.')
+rpm_extra=$(printf '%s' "$extra" | tr -c 'A-Za-z0-9._+~' '.')
+```
+
+- `Provides: kernel-uname-r`、`/usr/lib/modules/<release>` 和
+  `/usr/share/liuqin/kernel.release` 继续使用**精确** kernel release，
+  不改变模块匹配和 stage1 检查。
+
+commit：
+
+- `linux/liuqin-7.4-test`：`ed1530ea47bb`
+- 集成仓：`ddcaba2`
