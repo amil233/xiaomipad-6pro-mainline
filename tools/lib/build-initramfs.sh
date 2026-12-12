@@ -47,6 +47,12 @@ touch_firmware_names="novatek_nt36532_m81_fw_csot.bin novatek_nt36532_m81_fw_tm.
 # check it against the same digest.
 bt_firmware_dir=${BT_FIRMWARE_DIR:-"$project_root/tools/local/firmware-liuqin/bt-qca6490/vendor/bt_firmware/image"}
 bt_firmware_pattern='^(hpbtfw2[01]\.tlv|hpnv2[01]g?\.(bin|b[0-9a-f]+))$'
+bt_firmware_names=$(cd "$bt_firmware_dir" 2>/dev/null &&
+	ls -1 | LC_ALL=C sort | grep -E "$bt_firmware_pattern" || true)
+[ -n "$bt_firmware_names" ] || {
+	echo "error: no Bluetooth firmware matches $bt_firmware_pattern in $bt_firmware_dir" >&2
+	exit 1
+}
 wlan_board_file=${WLAN_BOARD_FILE:-"$project_root/tools/local/firmware-liuqin/wlan-qca6490/vendor/firmware_mnt/image/qca6490/bd_m81.elf"}
 wlan_firmware_dir=${WLAN_FIRMWARE_DIR:-"$project_root/tools/local/firmware-liuqin/wlan-qca6490/upstream/WCN6855/hw2.0"}
 # The Fedora product image uses the complete HSP2-amss20 tuple that passed
@@ -248,10 +254,14 @@ for firmware_name in $touch_firmware_names; do
 done
 
 # btqca.c hardcodes the qca/ prefix into every name it builds, so this directory
-# is not a choice.
+# is not a choice.  Copying must fail the build if a name disappears; a pipeline
+# would hide a failed cp in the subshell.
 mkdir -p "$staging/lib/firmware/qca"
-printf '%s\n' "$bt_firmware_names" | while read -r firmware_name; do
-	cp "$bt_firmware_dir/$firmware_name" "$staging/lib/firmware/qca/$firmware_name"
+for firmware_name in $bt_firmware_names; do
+	cp "$bt_firmware_dir/$firmware_name" "$staging/lib/firmware/qca/$firmware_name" || {
+		echo "error: Bluetooth firmware is missing: $bt_firmware_dir/$firmware_name" >&2
+		exit 1
+	}
 	chmod 0644 "$staging/lib/firmware/qca/$firmware_name"
 done
 

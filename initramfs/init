@@ -298,6 +298,17 @@ storage_root_ok() {
 	storage_expected_release=$("$BB" cat "$storage_expected_release_file" 2>/dev/null || true)
 	[ -n "$storage_expected_release" ] ||
 		storage_reject "expected kernel release is empty" || return 1
+	# The initramfs release and the running Image are paired by the boot image
+	# build.  Check that pairing as well; otherwise an Image from one build
+	# could be paired with an initramfs from another and still pass the rootfs
+	# release check.  Host mutation tests do not run this kernel.
+	if [ "${LIUQIN_INIT_STORAGE_TEST_ONLY:-0}" != 1 ]; then
+		storage_running_release=$("$BB" cat /proc/sys/kernel/osrelease 2>/dev/null || true)
+		[ -z "$storage_running_release" ] ||
+			[ "$storage_running_release" = "$storage_expected_release" ] ||
+			storage_reject "running kernel mismatch: boot image expects $storage_expected_release, running $storage_running_release" ||
+			return 1
+	fi
 	storage_checked_release_file=$storage_checked_root/usr/share/liuqin/kernel.release
 	[ -f "$storage_checked_release_file" ] ||
 		storage_reject "the root carries no kernel.release" || return 1
