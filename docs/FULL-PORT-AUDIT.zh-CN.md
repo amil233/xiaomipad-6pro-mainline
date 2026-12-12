@@ -3,6 +3,7 @@
 分支：`linux/liuqin-7.4-test`
 第一个 commit：`bda4886d5a7b`（86 个设备文件）
 修复 commit：`71721ea427be`（把设备改动合并回 7.4，而不是覆盖 7.4）
+fallback 修复：`563dc21f4bd2`
 
 ## 1. 方法
 
@@ -75,3 +76,48 @@
 第一个全量 commit 确实把一些 7.3.8 文件整体覆盖到了 7.4；修复 commit 已把
 能合并的 65 个文件改回“7.4 + 设备增量”。现在只剩两个**明确标注的测试树
 例外**，不会再出现“为了 liuqin 把 7.4 公共代码大面积回退”的情况。
+
+## 7. 本轮实际发现并修复的问题
+
+### 7.1 liuqin root compatible 缺少 SM8450 fallback
+
+全量 board 原本写：
+
+```dts
+compatible = "xiaomi,liuqin", "qcom,sm8475";
+```
+
+但 `qcom.yaml` 和我们的上游 series 设计是：
+
+```dts
+compatible = "xiaomi,liuqin", "qcom,sm8475", "qcom,sm8450";
+```
+
+缺 fallback 时，UBWC、PD mapper、cpufreq-dt blocklist 这些只匹配
+`qcom,sm8450` 的驱动不会生效。已在测试树修复（`563dc21f4bd2`），
+这也是实际会影响启动/显示/性能的适配问题，不只是补丁格式问题。
+
+### 7.2 pinctrl 不需要新驱动
+
+Esteban v2 的 1462 行 pinctrl-sm8475 被 Konrad 认为不必要；liuqin 也没有
+用 pin 98。测试树没有强制引入 pinctrl-sm8475，board 使用 sm8450 TLMM。
+`CONFIG_PINCTRL_SM8475` 在配置里是残留，olddefconfig 会丢掉，不影响启动。
+
+### 7.3 pmic-glink 先走 fallback
+
+board 里 `qcom,sm8475-pmic-glink` 还没有 upstream binding，但后面有
+`qcom,sm8450-pmic-glink` 和 `qcom,pmic-glink`，驱动可以匹配 fallback。
+测试阶段不依赖 Esteban v4。
+
+### 7.4 不要盲目把 sndcard 改成 sm8475
+
+主线 `qcom,sm8475-sndcard` 的 `sm8475_priv_data` 没有 liuqin 的 TDM 数据；
+board 使用 `qcom,sm8450-sndcard` 是因为 `sm8450_priv_data` 里带有 Xiaomi
+平板的 TDM 配置。这个不要按 SoC 名字“顺手修正”。
+
+### 7.5 仍待 CI 验证
+
+- 面板驱动是设备版本，未编译；
+- `sc8280xp.c` 是测试树例外；
+- UCSI 选择 7.4 实现，测试树可能缺少旧的 role/restart 行为；
+- 全量 board 里触摸/键盘/相机/传感器节点可能 probe 失败，但不影响先看屏幕。
