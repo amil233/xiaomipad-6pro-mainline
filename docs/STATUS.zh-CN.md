@@ -30,6 +30,7 @@ Fedora 45 KDE Plasma Mobile 单系统，设备已达到日常可用。
 | [`SM8475-PREREQ.zh-CN.md`](SM8475-PREREQ.zh-CN.md) | SM8475 SoC 前置审计：哪些复用、哪些在途、哪些要写 |
 | [`LIUQIN-UPSTREAM-PLAN.zh-CN.md`](LIUQIN-UPSTREAM-PLAN.zh-CN.md) | liuqin 上游化分阶段提交计划 |
 | [`7.4-FULL-PORT.zh-CN.md`](7.4-FULL-PORT.zh-CN.md) | 7.3→7.4 全量 forward-port 清单和测试树流程 |
+| [`UPSTREAM-COLLAB.zh-CN.md`](UPSTREAM-COLLAB.zh-CN.md) | 其他人在做的 SM8475/小米平板/音频工作与复用决策 |
 | [`UPSTREAM-USERSPACE.zh-CN.md`](UPSTREAM-USERSPACE.zh-CN.md) | UCM / 传感器用户态 / 拓扑 / 固件 / Fedora 打包的上游化方案 |
 | [`ROADMAP.zh-CN.md`](ROADMAP.zh-CN.md) | 当前优先级、三项迁移、工作区整理 |
 | [`KERNEL-WORKFLOW.zh-CN.md`](KERNEL-WORKFLOW.zh-CN.md) | git + b4 内核工作流 |
