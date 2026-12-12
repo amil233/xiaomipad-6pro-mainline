@@ -21,6 +21,16 @@ kernel-ark 7.3.8 的已验证内核为准。
 - 没有 in-tree user 的驱动补丁不发；DTS 是 SoC/板级支持的第一入口。
 - 上游提交不夹带主线没有的设备名；本文件里的设备名只用于内部记录。
 
+## 0.5 先全量 forward-port，再拆上游
+
+这份计划不是“按外设一个一个试错”。先建一棵 `liuqin-7.4-test`，把
+kernel-ark 7.3.8 上已经验证的 liuqin 适配（DTS、display/input/audio/USB/
+storage/power 等驱动）整批 3-way 应用到 7.4，一次编译并装配 boot.img，
+真机跑通后再从这棵测试树拆出上游 commit。
+
+测试树允许临时代码和下游驱动；上游树只取必要 hunk。清单和搬运方法见
+[`7.4-FULL-PORT.zh-CN.md`](7.4-FULL-PORT.zh-CN.md)。
+
 ## 1. 已完成（本地提交，未发送）
 
 分支：`linux/liuqin-sm8475`，基于 `master`（`b3b75d4f18`）。
