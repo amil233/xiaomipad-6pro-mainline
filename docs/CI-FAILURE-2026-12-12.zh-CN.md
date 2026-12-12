@@ -180,3 +180,33 @@ commit：
 
 - `linux/liuqin-7.4-test`：`ed1530ea47bb`
 - 集成仓：`ddcaba2`
+
+## 第五次：Provides 里的 double separator
+
+错误：
+
+```text
+Invalid version (double separator '-'):
+Provides: kernel-uname-r = 7.4.0-rc6-liuqin-test-ged1530ea47bb
+```
+
+RPM 的 versioned dependency 只允许一个 `version-release` 分隔符；kernel
+release 本身有多个 `-`，无法作为 `kernel-uname-r = <exact>` 的版本号。
+
+修复：
+
+- 不再生成 `Provides: kernel-uname-r = $release`；
+- 精确 release 继续用于：
+  - `/usr/lib/modules/<release>` 路径；
+  - `/usr/share/liuqin/kernel.release`；
+- `install` 动作需要 release 时，从 RPM 的文件列表读取：
+
+```sh
+rpm -qp --qf '[%{FILENAMES}\n]' "$rpm_file" |
+    sed -n 's#^/usr/lib/modules/\([^/]*\)/.*#\1#p' | head -1
+```
+
+这样 RPM 的 `Version`/`Release` 只含合法字符，而模块路径和 stage1 检查仍
+使用精确的 kernel release。
+
+commit：`01bf363`（集成仓）。
