@@ -24,7 +24,7 @@
 | `phy-qcom-qmp-combo` DP delta | 未加设备 delta | 7.4 主线已有 SM8475 QMP combo 支持 | USB3/DP PHY 可用；DP 控制器仍 disabled | 开 DP 时再评估 |
 | `drm/msm/dp/*` | 未加 | board 的 `&mdss_dp0` 明确 disabled；DP altmode 依赖链未解决 | **没有 USB-C DisplayPort 输出** | 后续单独做 DP/altmode |
 | `fsa4480.c` | 未加 trace-only delta | 7.4 功能驱动已在；设备 delta 主要是 dev_dbg | 不影响 SBU/AUX 切换 | 不单独发 |
-| `dsi_phy_7nm.c/.h` B11 | 未加（已回退到 7.4） | 设备版本删掉 7.4 的 PLL refcount/pll_data | 7.4 生命周期代码保留；bonded dual-DSI 需实测 | 若屏幕不亮，再做最小 B11 修正 |
+| `dsi_phy_7nm.c` bonded PLL mux | **已加** Qianhui Xu v3 一行修复 | 保留 7.4 PLL refcount，只在首次 enable 写 `PLL_SYSTEM_MUXES=0xc0` | 解决 bonded 面板黑屏；不影响非 bonded | 等 v3 合并后替换为上游版本 |
 | `wcd-common.c` E13 | 未加（已回退到 7.4） | 导入的是已撤回的 v1 early-return | 7.4 原行为；liuqin 无 RX/MBHC，不影响当前使用 | 需要时用 codec regmap + 复查循环重做 |
 | `iris` video / SM8450 platform data | 未加 | 主线 iris 驱动缺 SM8450 platform data；board `&iris` 已移除 | **没有视频硬解**；不影响启动/显示 | 单独 video series，先补 platform data |
 | `a6xx_gmu.xml` | 未加 | 只是 GPU 寄存器/调试描述 | 不影响编译/基本 GPU | 需要 GPU 调试时再补 |

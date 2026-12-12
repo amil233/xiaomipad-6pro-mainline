@@ -87,5 +87,6 @@ b4 mbox -o /tmp/thread <lore-message-id>
 | E8 `sc8280xp` liuqin TDM 机器数据 | 没有 liuqin TDM series；只有 Dawid 的 CS35L41 PLL（不是 TDM） | 从 7.4 `sc8280xp.c` 出发，只加 liuqin TDM hunk，保留 `snd_init`/`nord_snd_init` |
 | E9 legacy TDM sink `0x0700100e` | lore 搜 `0x0700100e`/`legacy TDM` 无结果；7.4 只有 Audio-IF 路径 | 单独做 E9，不混进 E8；等有固件/实测再发 |
 | NT36532 liuqin 面板 | 主线已有 Junjie Cao 的 NT36532 v3；没有 liuqin series | 以主线驱动为 base，加 Tianma/CSOT panel data，删 module 参数 |
+| bonded DSI PLL mux | Xu Qianhui v3，Dmitry Reviewed-by，Jianfeng Liu Tested-by；7.4 尚未合并 | 测试树已采用一行 `PLL_SYSTEM_MUXES=0xc0`；保留 7.4 refcount；跟进 v3 |
 
 这三项都不需要等别人先发；但每次重做前重新查一遍 lore，防止期间有人提交。
