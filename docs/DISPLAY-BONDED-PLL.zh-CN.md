@@ -1,5 +1,19 @@
 # bonded dual-DSI 黑屏：PLL_SYSTEM_MUXES 的写入位置
 
+## 2026-12-13 修正：先确认面板有没有被 probe
+
+测试内核的实际 `.config` 里 `CONFIG_SM_DISPCC_8450=m`、
+`CONFIG_DRM_SIMPLEDRM` 未开，而 `DRM_MSM`/DSI/面板是 built-in。built-in
+的 `msm_drm` 在 ~0.66 s 的 initcall 上等不到 dispcc 时钟提供者，组件
+master 不会 bind，面板驱动根本没有进入 `prepare`；同时没有 simpledrm，
+earlycon 之后没有 fbdev console，所以交接时就是黑的。这解释了为什么
+所有 DSI PHY 变体都没有可见变化：它们改在一条还没走到的路径上。
+
+已在 `linux` 测试树修正为 `CONFIG_SM_DISPCC_8450=y`、
+`CONFIG_DRM_SIMPLEDRM=y`，并在 workflow 里断言。bonded PLL 的设备
+序列仍然要保留（`93c97bc8d85d` 的完整版本），但它是第二个条件，不是
+这次黑屏的第一因。
+
 ## 现象
 
 7.4 测试内核启动后，面板先显示 bootloader 留下的画面，DRM 接管后画面
