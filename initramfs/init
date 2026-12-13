@@ -103,6 +103,14 @@ storage_marker_text=liuqin-native-root-v1
 storage_root_subdir=native-root
 storage_init=/usr/lib/systemd/systemd
 storage_expected_release_file=/etc/liuqin-expected-release
+# fastboot-boot test: the booted Image can come from a test build while the
+# installed root still belongs to the previous kernel.  Only the root's
+# modules and kernel.release are then stale; the display and the other
+# built-in drivers come from the Image.  This is opt-in, never the default.
+storage_allow_release_mismatch=${LIUQIN_ALLOW_RELEASE_MISMATCH:-0}
+if [ -f /etc/liuqin-allow-release-mismatch ]; then
+	storage_allow_release_mismatch=1
+fi
 storage_probe_mounted=false
 storage_root_mounted=false
 storage_fallback_safe=true
@@ -317,11 +325,19 @@ storage_root_ok() {
 	[ -f "$storage_checked_release_file" ] ||
 		storage_reject "the root carries no kernel.release" || return 1
 	storage_root_release=$("$BB" cat "$storage_checked_release_file" 2>/dev/null || true)
-	[ "$storage_root_release" = "$storage_expected_release" ] ||
-		storage_reject "kernel release mismatch: boot image $storage_expected_release, root ${storage_root_release:-missing}" ||
-		return 1
-	[ -f "$storage_checked_root/usr/lib/modules/$storage_root_release/modules.dep" ] ||
-		storage_reject "no modules.dep for $storage_root_release" || return 1
+	if [ "$storage_allow_release_mismatch" = 1 ]; then
+		# Temporary fastboot-boot test: the root was assembled for another
+		# kernel, so its modules cannot be loaded into the running Image.
+		# Built-in drivers (display, storage, USB) do not depend on them.
+		log "warning: release/module check bypassed for a fastboot-boot test;" \
+			"boot image is $storage_expected_release, root is ${storage_root_release:-missing}"
+	else
+		[ "$storage_root_release" = "$storage_expected_release" ] ||
+			storage_reject "kernel release mismatch: boot image $storage_expected_release, root ${storage_root_release:-missing}" ||
+			return 1
+		[ -f "$storage_checked_root/usr/lib/modules/$storage_root_release/modules.dep" ] ||
+			storage_reject "no modules.dep for $storage_root_release" || return 1
+	fi
 	return 0
 }
 
@@ -608,7 +624,8 @@ storage_prepare_persistent_root() {
 # root's, because systemd cannot mount a write-protected block device
 # read-write however correct the fstab entry is.
 storage_mark_slot_success() {
-	if [ "${LIUQIN_INIT_STORAGE_TEST_ONLY:-0}" = 1 ]; then
+	if [ "${LIUQIN_INIT_STORAGE_TEST_ONLY:-0}" = 1 ] ||
+		[ "$storage_allow_release_mismatch" = 1 ]; then
 		return 0
 	fi
 	slot_from_cmdline "$(cat /proc/cmdline)" || {
@@ -626,6 +643,13 @@ storage_mark_slot_success() {
 	fi
 	log "critical: persistent root is valid but slot $slot_suffix success check/update failed"
 	return 1
+}
+
+storage_test_stop_before_switch() {
+	[ -f /etc/liuqin-test-stop ] || return 0
+	log "TEST STOP: persistent root is mounted; stage-1 telnet stays up."
+	log "TEST STOP: run dmesg, then power-cycle to return to the flashed kernel."
+	while :; do sleep 60; done
 }
 
 storage_switch_persistent_root() {
@@ -1017,6 +1041,7 @@ fi
 
 if [ "$storage_mode" = persistent ] && [ "$ufs_safe" = true ]; then
 	if storage_prepare_persistent_root; then
+		storage_test_stop_before_switch
 		if ! storage_switch_persistent_root; then
 			if [ "$storage_fallback_safe" = true ]; then
 				storage_lock_all || ufs_safe=false
