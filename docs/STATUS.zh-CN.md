@@ -38,6 +38,7 @@ Fedora 45 KDE Plasma Mobile 单系统，设备已达到日常可用。
 | [`CI-FAILURE-2026-12-12.zh-CN.md`](CI-FAILURE-2026-12-12.zh-CN.md) | 首次 7.4 test CI 失败原因与修复 |
 | [`KERNEL-UPDATE.zh-CN.md`](KERNEL-UPDATE.zh-CN.md) | 实机安装新 kernel RPM + 刷 boot.img，不重装 rootfs |
 | [`USB-RESCUE-NO-UDC.zh-CN.md`](USB-RESCUE-NO-UDC.zh-CN.md) | stage-1 no UDC / sync_state pending 诊断 |
+| [`ABL-DTB-IDENTITY.zh-CN.md`](ABL-DTB-IDENTITY.zh-CN.md) | ABL 根 compatible 与 qcom,cape 表项：已失败的 DTB 装配记录 |
 | [`USB-TRANSFER.zh-CN.md`](USB-TRANSFER.zh-CN.md) | stage-1 USB telnet 文件传输（HTTP/nc/tftp） |
 | [`INITRAMFS-REVIEW.zh-CN.md`](INITRAMFS-REVIEW.zh-CN.md) | initramfs 逐段用途、潜在问题和修复 |
 | [`UPSTREAM-USERSPACE.zh-CN.md`](UPSTREAM-USERSPACE.zh-CN.md) | UCM / 传感器用户态 / 拓扑 / 固件 / Fedora 打包的上游化方案 |
