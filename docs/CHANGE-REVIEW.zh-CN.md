@@ -50,8 +50,7 @@
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_hw_mdss.h` | +1/-1 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c` | +56/-0 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c` | +11/-2 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
-| `drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c` | +10/-17 | bonded DSI：每次 bias 使能都写 PLL_SYSTEM_MUXES，回到 7.3.8 语义 | 只影响 bonded DSI；disable 侧计数保留 | UPSTREAM-PENDING |
-| `drivers/gpu/drm/msm/dsi/phy/dsi_phy.h` | +0/-1 | 删除只给 pre-seed 用的 `pll_data` | 无其他使用者 | MERGED |
+| `drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c` | +14/-1 | bonded DSI：在 `vco_prepare()` 启动 VCO 前写 PLL_SYSTEM_MUXES（master + slave） | 保留 7.4 refcount/pre-seed，非 bonded 不变 | UPSTREAM-PENDING |
 | `drivers/gpu/drm/msm/dsi/dsi_host.c` | +49/-18 | DSI DSC slice/双 DSI tx buffer（B9） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/msm_gem_submit.c` | +13/-4 | 大 submit vmalloc 回退（B5） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/msm_gpu.c` | +39/-0 | GPU busy/devfreq（B4） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
@@ -161,11 +160,16 @@ enable 时不会被写成 0xc0，bonded 面板会黑屏。
 因计数非零提前返回，没有任何一次写在“复位完成、块已上电、PLL 启动前”
 这个窗口。
 
-已改为恢复 7.3.8 语义：`enable_pll_bias()` 无条件写 `CNTRL_0` +
-`PLL_SYSTEM_MUXES`，`disable_pll_bias()` 继续用计数阻止提前断电；
-`phy_enable()`/`phy_disable()` 的 pre-seed 和 `pll_data` 删除。这样
-`PLL_SYSTEM_MUXES` 在 `vco_prepare()` 里、PLL 启动之前被写入，和 7.3.8
-的可用序列一致，同时保留 `cb55f39bf7b1` 对未 prepare PLL 的速率回读保护。
+7.3.8 用 `93c97bc8d85d`（kernel-ark `4a7fbdacffaa`）恢复，实机可用，但
+它因为破坏非 bonded 的 clock divider 被 `44784327815b` 回退，不能原样
+作为 7.4 的最终修复。
+
+测试树现在用 7.4 原生版本 `09d24cd732b0`：保留 `pll_enable_cnt` 和
+pre-seed，只在 `dsi_pll_7nm_vco_prepare()` 里、两次 bias 调用之后、
+`CMN_PLL_CNTRL = BIT(0)` 之前，给 master 和 bonded slave 各写一次
+`PLL_SYSTEM_MUXES = 0xc0`。这个窗口里 core reset 已释放、块已上电、
+VCO 未启动，写不会丢；非 bonded 路径完全不变。回退分支
+`dsi-revert-fallback` 是验证过的 `93c97bc8d85d` 状态。
 分析见 [`DISPLAY-BONDED-PLL.zh-CN.md`](DISPLAY-BONDED-PLL.zh-CN.md)。
 
 **Junjie Cao 的 NT36532 v3 不能解决这个问题**：它负责面板数据、双 DSI

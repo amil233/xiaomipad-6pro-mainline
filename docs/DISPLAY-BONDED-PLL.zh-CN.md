@@ -69,101 +69,59 @@ bonded 双 DSI 里从 PHY 的写入路径也要经过同一个 helper。Qianhui 
 
 ## 修复
 
-测试树回到 7.3.8 的语义，但保留 7.4 的计数、锁和 `vco_*` 路径保护：
+### 7.3.8 的做法，以及为什么不能照抄
 
-```c
-static void dsi_pll_enable_pll_bias(struct dsi_pll_7nm *pll)
-{
-	unsigned long flags;
-	u32 data;
+7.3.8 用 `93c97bc8d85d`（kernel-ark 的 `4a7fbdacffaa`）：去掉
+`dsi_7nm_phy_enable()` 里的 `pll_enable_cnt = 1` pre-seed，删掉
+`pll_data`，让 `dsi_pll_enable_pll_bias()` 每次调用都完整编程
+`CNTRL_0` 和 `PLL_SYSTEM_MUXES`，计数只负责 disable 侧。这台机器验证过
+它能点亮。
 
-	spin_lock_irqsave(&pll->pll_enable_lock, flags);
-	pll->pll_enable_cnt++;
-	WARN_ON(pll->pll_enable_cnt == INT_MAX);
+但这个提交本身被 `44784327815b` 回退了：它破坏了非 bonded 的 clock
+divider 编程，别的平台会选错显示模式。所以它只能作为 kernel-ark 的设备
+delta 或测试树临时状态，不能原样进 7.4 的上游系列。
 
-	data = readl(pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
-	data |= DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB;
-	writel(data, pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
-	writel(0xc0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
-	spin_unlock_irqrestore(&pll->pll_enable_lock, flags);
-	ndelay(250);
-}
+### 7.4 原生修复（`09d24cd732b0`）
+
+保留 7.4 的 `pll_enable_cnt`、pre-seed 和 `pll_data`，只补上缺失的那次
+写入，位置放在 `dsi_pll_7nm_vco_prepare()`：
+
+```text
+dsi_pll_enable_pll_bias(master)     pre-seed 后 early-return
+dsi_pll_enable_pll_bias(slave)      pre-seed 后 early-return
+writel(0xc0, master->pll_base + SYSTEM_MUXES)   <-- 新增
+writel(0xc0, slave->pll_base  + SYSTEM_MUXES)   <-- 新增
+writel(BIT(0), CMN_PLL_CNTRL)       VCO 启动
 ```
 
-同时删掉 `phy_enable()`/`phy_disable()` 里的 pre-seed、`pll_data` 和
-Qianhui v3 的早期写。`dsi_pll_disable_pll_bias()` 不动：计数非零时仍然
-提前返回，prepare 状态不会被一次 rate 读取拆掉。
+这个位置和 7.3.8 可用序列里 bias helper 的位置完全相同：`vco_prepare()`
+开头、`CMN_PLL_CNTRL = BIT(0)` 之前。区别只是 7.3.8 的 helper 会在这一
+刻重新做一遍 `CNTRL_0` + mux，而 7.4 的计数让它提前返回，所以把 mux 这
+一步单独补回来。master 和 bonded slave 各写一份。
 
-为什么安全：
+非 bonded 路径完全不变：pre-seed、计数、bias helper、divider 编程都没动，
+只是多写了一次本来就该是 0xc0 的寄存器。
 
-- 对已上电的 PLL 重写 `CNTRL_0`/`SYSTEM_MUXES` 是幂等的；
-- disable 侧仍由计数保护，`vco_set_rate()`/`vco_recalc_rate()` 不会把
-  已 prepare 的 PLL 断电；
-- 对未 prepare 的 PLL，enable→disable 成对出现，最终状态和调用前一致；
-- 不改变 divider/时钟拓扑，`44784327815b` 当初回退的原因（非 bonded 的
-  clock divider 编程）不涉及。
+### 回退
+
+如果实机仍不亮，本地分支 `dsi-revert-fallback`（`0b053328d16b`）就是
+`93c97bc8d85d` 本身，是这台机器验证过的状态；把它推到 `liuqin-7.4-test`
+即可回到已知可用的设备配置。
 
 ## 上机验证
 
-1. 启动后看 `dmesg | grep -i -E 'dsi|pll|dsi_phy|dpu'`，确认 `PLL(0)/(1)
-   lock failed` 不出现；
+1. 面板应在第一次 modeset（~0.66 s 的 initcall）之后保持点亮；
 2. `cat /sys/kernel/debug/dri/0/kms`，在 `dsi0_pll` / `dsi1_pll` 块里
    偏移 `0x28`（`SYSTEM_MUXES`，见
    `drivers/gpu/drm/msm/registers/display/dsi_phy_7nm.xml`）应为 `0xc0`；
    只有 `pll_on` 为真时 snapshot 才转储 PLL 块，所以要在亮屏状态下读；
-3. 面板应直接出画面，背光正常；
-4. 做 20 次 DPMS 关/开，确认每次都能亮；
-5. 挂起/恢复一次，确认从 PHY 保存恢复后仍然显示。
+3. 20 次 DPMS 关/开，确认每次都能亮；
+4. 挂起/恢复一次，确认从 PHY 保存恢复后仍然显示。
 
 ## 上游计划
 
-这个改法可以替代 Qianhui v3 作为更通用的修复（对 SM8750 也成立：早期写
-即使生效，也只是多写一次）。发到 dri-devel 前需要：
+这个改法可以直接发 dri-devel，替代/补充 Qianhui v3：
 
-- 说明为什么 enable 侧不能 early-return，而 disable 侧必须保留计数；
-- 在非 bonded 平台（SM8250/SC7280 等）跑一遍，确认 clock divider 不受影响；
-- 和 v3 的作者/Reviewer 对齐，避免两个补丁重复。
-
-测试树先按上面的最小改动跑通，拆上游系列时再整理成独立 commit。
-
-## 2026-12-13 实机定位：黑屏在第一次 modeset（~0.66 s），就是这条
-
-实机反馈：黑屏发生在 dmesg `[0.661051]` 附近的 initcall，也就是 msm
-第一次 modeset、从 bootloader 画面接管的那一刻，不是进桌面的时候。
-这和 7.3 时代修掉的那次黑屏（`93c97bc8d85d`）是同一个症状。
-
-由此可以确定：v3 的一行写**在这个 5nm PHY 上不生效**。原因是位置：
-
-```text
-dsi_7nm_phy_enable():
-    写 CTRL_0(DIGTOP_PWRDN_B | PLL_SHUTDOWNB)
-    写 PLL_SYSTEM_MUXES = 0xc0      <-- v3 的唯一一次，太早
-    写 CMN_PLL_CNTRL = 0             <-- PLL core reset
-    ...
-    写 CTRL_0 = 0x7f                 <-- 全块上电
-```
-
-这次写落在 PLL core reset 之前、PLL 块上电之前，写不进去；之后所有
-`vco_set_rate()`/`vco_prepare()` 的 bias 调用都因为计数已被 pre-seed 成 1
-而提前返回，再也没有人写 mux。结果就是 mux 停在 0x0，PLL 输出没有接到
-lane 上，第一次 modeset 就是黑屏。
-
-`93c97bc8d85d`（以及 kernel-ark 的 `4a7fbdacffaa`）的做法是相反的：
-`dsi_7nm_phy_enable()` 完全不碰 mux，等到 `vco_set_rate()`/`vco_prepare()`
-里的 `dsi_pll_enable_pll_bias()` 才写——那时 core reset 已完成、块已上电、
-PLL 还没启动，写进去才有效。
-
-测试树里的 `0b053328d16b` 就是 `93c97bc8d85d` 本身（逐 hunk 对比一致，
-只多了注释和 7.4 的 `devm_kzalloc_obj` 改名）。`390f6408877f` 里没有它，
-所以仍然是 v3 的行为，黑屏依旧。
-
-修好之后的序列（也就是 7.3.8 在这台机器上验证过的）：
-
-```text
-phy_enable(master/slave)        不碰 mux，计数保持 0
-vco_set_rate()                  bias 0->1 写 mux=0xc0，结束后 1->0 清回 0
-vco_prepare()                   bias 0->1 再写 mux=0xc0
-                                CMN_PLL_CNTRL = BIT(0)，PLL 启动、锁定
-```
-
-第一次 modeset（~0.66 s 的 initcall）就落在这里，所以面板会保持点亮。
+- 它不依赖“早期写会不会生效”，而是把写放死在 VCO 启动前的窗口；
+- 保留 pre-seed 和计数，不碰 `44784327815b` 回退所保护的非 bonded 路径；
+- 需要和 v3 的作者/Reviewer 对齐，并在非 bonded 平台跑一遍。
