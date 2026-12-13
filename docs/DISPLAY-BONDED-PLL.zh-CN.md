@@ -157,5 +157,13 @@ PLL 还没启动，写进去才有效。
 只多了注释和 7.4 的 `devm_kzalloc_obj` 改名）。`390f6408877f` 里没有它，
 所以仍然是 v3 的行为，黑屏依旧。
 
-面板驱动里的 `lifecycle: prepare/enable` 打点（`c4c8a1bc4be8`，仅测试树）
-用来确认修好之后 enable 确实被调用，拆上游前删除。
+修好之后的序列（也就是 7.3.8 在这台机器上验证过的）：
+
+```text
+phy_enable(master/slave)        不碰 mux，计数保持 0
+vco_set_rate()                  bias 0->1 写 mux=0xc0，结束后 1->0 清回 0
+vco_prepare()                   bias 0->1 再写 mux=0xc0
+                                CMN_PLL_CNTRL = BIT(0)，PLL 启动、锁定
+```
+
+第一次 modeset（~0.66 s 的 initcall）就落在这里，所以面板会保持点亮。
