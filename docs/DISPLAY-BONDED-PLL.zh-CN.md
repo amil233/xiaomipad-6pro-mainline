@@ -126,31 +126,36 @@ Qianhui v3 的早期写。`dsi_pll_disable_pll_bias()` 不动：计数非零时�
 
 测试树先按上面的最小改动跑通，拆上游系列时再整理成独立 commit。
 
-## 2026-12-13 修正：这不能解释“rescue 能亮、进系统才黑”
+## 2026-12-13 实机定位：黑屏在第一次 modeset（~0.66 s），就是这条
 
-实机反馈：同一个 boot.img（`390f6408877f`）在 stage-1 rescue 里面板正常，
-`switch_root` 进系统后才黑。这条观察否定了“DSI 链路没起来”的判断：
+实机反馈：黑屏发生在 dmesg `[0.661051]` 附近的 initcall，也就是 msm
+第一次 modeset、从 bootloader 画面接管的那一刻，不是进桌面的时候。
+这和 7.3 时代修掉的那次黑屏（`93c97bc8d85d`）是同一个症状。
 
-- 测试 config 里 `CONFIG_DRM_FBDEV_EMULATION=y`、`CONFIG_FRAMEBUFFER_CONSOLE=y`，
-  `CONFIG_DRM_SIMPLEDRM`/`FB_SIMPLE` 都是 off，所以 rescue 的画面只能是
-  msm 自己的 fbdev/fbcon 扫出来的；
-- 逐文件对照 7.3.8 与 7.4 测试树：`dsi_host.c`、`dsi_manager.c`、
-  `dpu_crtc.c`、`dpu_plane.c`、`dpu_kms.c` 只差 7.4 的 API 迁移
-  （`atomic_create_state`、`devm_kzalloc_obj`），`dpu_encoder.c`、
-  `dpu_core_perf.c`、`panel-novatek-nt36532.c` 完全相同，DTS 只差
-  `qcom,sm8450` fallback 和 iris 节点。
+由此可以确定：v3 的一行写**在这个 5nm PHY 上不生效**。原因是位置：
 
-也就是说 **面板的硬件编程路径在两棵树里是同一份代码**，黑屏不是 DSI/PHY
-编程错误。差异只可能出在 console 阶段不会走、合成器阶段才会走的部分：
-GPU 提交/渲染、GEM 的 vmap/mmap（7.4 移除了 pages 数组）、以及 7.4 新的
-DRM client/fbdev 交接。
+```text
+dsi_7nm_phy_enable():
+    写 CTRL_0(DIGTOP_PWRDN_B | PLL_SHUTDOWNB)
+    写 PLL_SYSTEM_MUXES = 0xc0      <-- v3 的唯一一次，太早
+    写 CMN_PLL_CNTRL = 0             <-- PLL core reset
+    ...
+    写 CTRL_0 = 0x7f                 <-- 全块上电
+```
 
-因此在面板驱动里加了 `lifecycle: prepare/enable/disable/unprepare`
-打点（测试树 commit `c4c8a1bc4be8`，拆上游前删除），下一次启动的 dmesg
-可以直接区分：
+这次写落在 PLL core reset 之前、PLL 块上电之前，写不进去；之后所有
+`vco_set_rate()`/`vco_prepare()` 的 bias 调用都因为计数已被 pre-seed 成 1
+而提前返回，再也没有人写 mux。结果就是 mux 停在 0x0，PLL 输出没有接到
+lane 上，第一次 modeset 就是黑屏。
 
-- 有 `disable` 没有 `enable`：面板被关掉没回来，问题在交接/提交失败；
-- `enable` 正常但仍是黑屏：面板在扫，问题在 GPU/合成器出图。
+`93c97bc8d85d`（以及 kernel-ark 的 `4a7fbdacffaa`）的做法是相反的：
+`dsi_7nm_phy_enable()` 完全不碰 mux，等到 `vco_set_rate()`/`vco_prepare()`
+里的 `dsi_pll_enable_pll_bias()` 才写——那时 core reset 已完成、块已上电、
+PLL 还没启动，写进去才有效。
 
-上面的 bonded PLL mux 修复仍然保留（它让 7.4 的序列回到 7.3.8 验证过的
-写法），但它不是这一现象的原因。
+测试树里的 `0b053328d16b` 就是 `93c97bc8d85d` 本身（逐 hunk 对比一致，
+只多了注释和 7.4 的 `devm_kzalloc_obj` 改名）。`390f6408877f` 里没有它，
+所以仍然是 v3 的行为，黑屏依旧。
+
+面板驱动里的 `lifecycle: prepare/enable` 打点（`c4c8a1bc4be8`，仅测试树）
+用来确认修好之后 enable 确实被调用，拆上游前删除。
