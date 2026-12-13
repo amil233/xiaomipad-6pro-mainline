@@ -175,11 +175,6 @@ chmod 0644 "$staging/etc/mdev.conf"
 chmod 0755 "$staging/init" "$staging/bin/busybox"
 printf '%s\n' "$storage_mode" >"$staging/etc/liuqin-storage-mode"
 chmod 0644 "$staging/etc/liuqin-storage-mode"
-if [ "${LIUQIN_INIT_TEST_STOP:-0}" = 1 ]; then
-	printf '%s\n' "fastboot-boot test: stop in stage 1 before switch_root" \
-		>"$staging/etc/liuqin-test-stop"
-	chmod 0644 "$staging/etc/liuqin-test-stop"
-fi
 printf '%s\n' "$EXPECTED_RELEASE" >"$staging/etc/liuqin-expected-release"
 chmod 0644 "$staging/etc/liuqin-expected-release"
 if [ "$storage_mode" = persistent ]; then

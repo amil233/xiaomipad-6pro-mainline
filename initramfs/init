@@ -625,8 +625,7 @@ storage_prepare_persistent_root() {
 # read-write however correct the fstab entry is.
 storage_mark_slot_success() {
 	if [ "${LIUQIN_INIT_STORAGE_TEST_ONLY:-0}" = 1 ] ||
-		[ "$storage_release_mismatch" = 1 ] ||
-		[ -f /etc/liuqin-test-stop ]; then
+		[ "$storage_release_mismatch" = 1 ]; then
 		return 0
 	fi
 	slot_from_cmdline "$(cat /proc/cmdline)" || {
@@ -647,7 +646,7 @@ storage_mark_slot_success() {
 }
 
 storage_test_stop_before_switch() {
-	if [ "$storage_release_mismatch" != 1 ] && [ ! -f /etc/liuqin-test-stop ]; then
+	if [ "$storage_release_mismatch" != 1 ]; then
 		return 0
 	fi
 	# The persistent-root path deliberately does not start the development
@@ -659,11 +658,7 @@ storage_test_stop_before_switch() {
 	else
 		log "TEST STOP: usb0 is absent; no telnet shell"
 	fi
-	if [ "$storage_release_mismatch" = 1 ]; then
-		log "TEST STOP: kernel/root release mismatch; rescue shell only, slot not marked"
-	else
-		log "TEST STOP: explicit test stop; rescue shell only, slot not marked"
-	fi
+	log "TEST STOP: kernel/root release mismatch; rescue shell only, slot not marked"
 	log "TEST STOP: persistent root is mounted; stage-1 telnet stays up."
 	log "TEST STOP: run dmesg, then power-cycle to return to the flashed kernel."
 	while :; do sleep 60; done
