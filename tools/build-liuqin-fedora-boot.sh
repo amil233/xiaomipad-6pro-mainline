@@ -116,7 +116,6 @@ mkdir -p "$out_dir"
 LIUQIN_STORAGE_MODE=persistent LIUQIN_ROOT_PROFILE=fedora \
 	EXPECTED_RELEASE="$release" \
 	LIUQIN_CHARGER_MODE="$charger_mode" \
-	LIUQIN_ALLOW_RELEASE_MISMATCH="${LIUQIN_ALLOW_RELEASE_MISMATCH:-0}" \
 	LIUQIN_INIT_TEST_STOP="${LIUQIN_INIT_TEST_STOP:-0}" \
 	ROOTFS=none SOURCE_DATE_EPOCH="$source_epoch" SLOT_SUCCESS_GCC="$slot_cc" \
 	TOUCH_FIRMWARE_DIR="$firmware_pool/touch-nt36532/vendor/firmware" \

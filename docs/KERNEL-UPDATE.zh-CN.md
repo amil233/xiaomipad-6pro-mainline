@@ -27,7 +27,8 @@ boot.img 的 expected release
 rootfs 的 /usr/share/liuqin/kernel.release
 ```
 
-不一致就进 rescue shell。所以必须同时更新两边：
+不一致就进 rescue shell（根仍挂载，但不 switch_root、不标记 slot，
+stage-1 telnet 保持可用）。所以必须同时更新两边：
 
 ```text
 boot_a: boot.img（新 kernel + dtb + initramfs）

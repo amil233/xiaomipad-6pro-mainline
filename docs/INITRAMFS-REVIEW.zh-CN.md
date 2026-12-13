@@ -95,8 +95,11 @@ A/B slot 成功；解析失败就拒绝持久根 handoff。
    `/usr/share/liuqin/kernel.release` 一致，且
    `/usr/lib/modules/<release>/modules.dep` 存在。
 
-这段也是“版本不匹配进 rescue”的原因：boot.img 和 rootfs 是两个独立刷写
-输入，必须来自同一次内核构建。
+第 4 项不是硬性拒绝。不一致（或运行内核、root release、modules.dep 任一
+不匹配）时只置 `storage_release_mismatch=1`：根仍然挂载，init 进入
+`storage_test_stop_before_switch()`，启动 stage-1 telnet、**不**
+`switch_root`、也不标记 slot；匹配时才正常切换根。这样 boot.img 和
+rootfs 分开刷错版本时仍能进 rescue shell，而不是只得到黑屏或一句拒绝。
 
 ### 1.7 RO 验证 → RW 打开（464-581 行）
 

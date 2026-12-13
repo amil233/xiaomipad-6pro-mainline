@@ -175,11 +175,6 @@ chmod 0644 "$staging/etc/mdev.conf"
 chmod 0755 "$staging/init" "$staging/bin/busybox"
 printf '%s\n' "$storage_mode" >"$staging/etc/liuqin-storage-mode"
 chmod 0644 "$staging/etc/liuqin-storage-mode"
-if [ "${LIUQIN_ALLOW_RELEASE_MISMATCH:-0}" = 1 ]; then
-	printf '%s\n' "fastboot-boot test: root release/module check bypassed" \
-		>"$staging/etc/liuqin-allow-release-mismatch"
-	chmod 0644 "$staging/etc/liuqin-allow-release-mismatch"
-fi
 if [ "${LIUQIN_INIT_TEST_STOP:-0}" = 1 ]; then
 	printf '%s\n' "fastboot-boot test: stop in stage 1 before switch_root" \
 		>"$staging/etc/liuqin-test-stop"

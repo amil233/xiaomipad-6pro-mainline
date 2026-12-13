@@ -103,14 +103,11 @@ storage_marker_text=liuqin-native-root-v1
 storage_root_subdir=native-root
 storage_init=/usr/lib/systemd/systemd
 storage_expected_release_file=/etc/liuqin-expected-release
-# fastboot-boot test: the booted Image can come from a test build while the
-# installed root still belongs to the previous kernel.  Only the root's
-# modules and kernel.release are then stale; the display and the other
-# built-in drivers come from the Image.  This is opt-in, never the default.
-storage_allow_release_mismatch=${LIUQIN_ALLOW_RELEASE_MISMATCH:-0}
-if [ -f /etc/liuqin-allow-release-mismatch ]; then
-	storage_allow_release_mismatch=1
-fi
+# A boot image and a root are flashed separately, so their kernel releases can
+# disagree.  Detect that at runtime instead of baking a test mode into the
+# image: a matching root boots normally, a mismatched one is still mounted but
+# stops in the rescue shell rather than being silently rejected.
+storage_release_mismatch=0
 storage_probe_mounted=false
 storage_root_mounted=false
 storage_fallback_safe=true
@@ -300,12 +297,17 @@ storage_root_ok() {
 		storage_reject "os-release does not say fedora" || return 1
 
 	# boot.img 和 rootfs 是分别刷进去的：boot.img 里钉住的 release 必须等于根里
-	# 记的 release，否则内核和模块不是一个构建，不能启动。
-	[ -f "$storage_expected_release_file" ] ||
-		storage_reject "the initramfs carries no expected kernel release" || return 1
+	# 记的 release。不一致不是拒绝根，而是挂载后停在 rescue shell，方便换对
+	# 应版本；slot 也不会被标记成功。
+	if [ ! -f "$storage_expected_release_file" ]; then
+		storage_release_mismatch=1
+		log "warning: the initramfs carries no expected kernel release; entering rescue"
+	fi
 	storage_expected_release=$("$BB" cat "$storage_expected_release_file" 2>/dev/null || true)
-	[ -n "$storage_expected_release" ] ||
-		storage_reject "expected kernel release is empty" || return 1
+	if [ -z "$storage_expected_release" ]; then
+		storage_release_mismatch=1
+		log "warning: expected kernel release is empty; entering rescue"
+	fi
 	# The initramfs release and the running Image are paired by the boot image
 	# build.  Check that pairing as well; otherwise an Image from one build
 	# could be paired with an initramfs from another and still pass the rootfs
@@ -313,30 +315,28 @@ storage_root_ok() {
 	if [ "${LIUQIN_INIT_STORAGE_TEST_ONLY:-0}" != 1 ]; then
 		storage_running_release=$("$BB" cat /proc/sys/kernel/osrelease 2>/dev/null || true)
 		if [ -z "$storage_running_release" ]; then
-			storage_reject "cannot read the running kernel release"
-			return 1
-		fi
-		if [ "$storage_running_release" != "$storage_expected_release" ]; then
-			storage_reject "running kernel mismatch: boot image expects $storage_expected_release, running $storage_running_release"
-			return 1
+			storage_release_mismatch=1
+			log "warning: cannot read the running kernel release; entering rescue"
+		elif [ "$storage_running_release" != "$storage_expected_release" ]; then
+			storage_release_mismatch=1
+			log "warning: running kernel mismatch: boot image expects $storage_expected_release, running $storage_running_release; entering rescue"
 		fi
 	fi
 	storage_checked_release_file=$storage_checked_root/usr/share/liuqin/kernel.release
-	[ -f "$storage_checked_release_file" ] ||
-		storage_reject "the root carries no kernel.release" || return 1
-	storage_root_release=$("$BB" cat "$storage_checked_release_file" 2>/dev/null || true)
-	if [ "$storage_allow_release_mismatch" = 1 ]; then
-		# Temporary fastboot-boot test: the root was assembled for another
-		# kernel, so its modules cannot be loaded into the running Image.
-		# Built-in drivers (display, storage, USB) do not depend on them.
-		log "warning: release/module check bypassed for a fastboot-boot test;" \
-			"boot image is $storage_expected_release, root is ${storage_root_release:-missing}"
+	if [ ! -f "$storage_checked_release_file" ]; then
+		storage_release_mismatch=1
+		log "warning: the root carries no kernel.release; entering rescue"
 	else
-		[ "$storage_root_release" = "$storage_expected_release" ] ||
-			storage_reject "kernel release mismatch: boot image $storage_expected_release, root ${storage_root_release:-missing}" ||
-			return 1
-		[ -f "$storage_checked_root/usr/lib/modules/$storage_root_release/modules.dep" ] ||
-			storage_reject "no modules.dep for $storage_root_release" || return 1
+		storage_root_release=$("$BB" cat "$storage_checked_release_file" 2>/dev/null || true)
+		if [ "$storage_root_release" != "$storage_expected_release" ]; then
+			storage_release_mismatch=1
+			log "warning: kernel release mismatch: boot image $storage_expected_release," \
+				"root ${storage_root_release:-missing}; entering rescue"
+		fi
+		if [ ! -f "$storage_checked_root/usr/lib/modules/$storage_root_release/modules.dep" ]; then
+			storage_release_mismatch=1
+			log "warning: no modules.dep for ${storage_root_release:-missing}; entering rescue"
+		fi
 	fi
 	return 0
 }
@@ -625,7 +625,8 @@ storage_prepare_persistent_root() {
 # read-write however correct the fstab entry is.
 storage_mark_slot_success() {
 	if [ "${LIUQIN_INIT_STORAGE_TEST_ONLY:-0}" = 1 ] ||
-		[ "$storage_allow_release_mismatch" = 1 ]; then
+		[ "$storage_release_mismatch" = 1 ] ||
+		[ -f /etc/liuqin-test-stop ]; then
 		return 0
 	fi
 	slot_from_cmdline "$(cat /proc/cmdline)" || {
@@ -646,7 +647,9 @@ storage_mark_slot_success() {
 }
 
 storage_test_stop_before_switch() {
-	[ -f /etc/liuqin-test-stop ] || return 0
+	if [ "$storage_release_mismatch" != 1 ] && [ ! -f /etc/liuqin-test-stop ]; then
+		return 0
+	fi
 	# The persistent-root path deliberately does not start the development
 	# shell on its own; only the failure paths did.  Start it here, after the
 	# root is accepted and before parking, otherwise the test stop has no
@@ -655,6 +658,11 @@ storage_test_stop_before_switch() {
 		start_stage1_telnet
 	else
 		log "TEST STOP: usb0 is absent; no telnet shell"
+	fi
+	if [ "$storage_release_mismatch" = 1 ]; then
+		log "TEST STOP: kernel/root release mismatch; rescue shell only, slot not marked"
+	else
+		log "TEST STOP: explicit test stop; rescue shell only, slot not marked"
 	fi
 	log "TEST STOP: persistent root is mounted; stage-1 telnet stays up."
 	log "TEST STOP: run dmesg, then power-cycle to return to the flashed kernel."
