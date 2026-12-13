@@ -649,6 +649,19 @@ storage_test_stop_before_switch() {
 	[ -f /etc/liuqin-test-stop ] || return 0
 	log "TEST STOP: persistent root is mounted; stage-1 telnet stays up."
 	log "TEST STOP: run dmesg, then power-cycle to return to the flashed kernel."
+	# Save the full display log on the persistent root as well as printing
+	# it on the panel.  The file survives the power-cycle back to the
+	# flashed kernel, so no USB, telnetd or host network is needed to read
+	# it afterwards: cat /var/log/liuqin-display-dmesg.txt.
+	display_dmesg_log=$storage_newroot/var/log/liuqin-display-dmesg.txt
+	"$BB" mkdir -p "$storage_newroot/var/log" 2>/dev/null || true
+	"$BB" dmesg 2>/dev/null |
+		"$BB" grep -iE 'msm|drm|dsi|dpu|panel|pll|fail|error|timeout|lock' \
+		>"$display_dmesg_log" 2>&1 || true
+	log "TEST STOP: display dmesg saved to /var/log/liuqin-display-dmesg.txt"
+	"$BB" echo "===== display dmesg (first 30 lines) =====" >/dev/console 2>&1 || true
+	"$BB" head -30 "$display_dmesg_log" >/dev/console 2>&1 || true
+	"$BB" echo "===== full log: /var/log/liuqin-display-dmesg.txt =====" >/dev/console 2>&1 || true
 	while :; do sleep 60; done
 }
 
