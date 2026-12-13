@@ -76,7 +76,10 @@ analysis_dir=${STOCK_ANALYSIS_DIR:-"$project_root/tools/local/roms/liuqin/$stock
 # property the DT-selection path reads is mirrored byte-for-byte from the
 # accepted DTB, so private checks see exactly what they demonstrably accepted.
 if [ "${ABL_DTB02_IDS:-0}" = 1 ]; then
-	stock_soc_dtb=${STOCK_SOC_DTB:-"$analysis_dir/vendor_boot/dtbs/dtb-02.dtb"}
+	# CI passes STOCK_BASE_DIR but not the local analysis tree; use the
+	# provided base directory first, and fall back to the ROM checkout only
+	# for a local run that did not set it.
+	stock_soc_dtb=${STOCK_SOC_DTB:-"${STOCK_BASE_DIR:-$analysis_dir/vendor_boot/dtbs}/dtb-02.dtb"}
 	[ -f "$stock_soc_dtb" ] || {
 		echo "error: stock dtb-02.dtb is unavailable: $stock_soc_dtb" >&2
 		exit 1
