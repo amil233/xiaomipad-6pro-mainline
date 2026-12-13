@@ -50,7 +50,8 @@
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_hw_mdss.h` | +1/-1 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c` | +56/-0 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c` | +11/-2 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
-| `drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c` | +1/-0 | bonded DSI 首次 enable 写 PLL_SYSTEM_MUXES；Xu Qianhui v3 | 只影响 bonded DSI；保留 7.4 refcount | UPSTREAM-PENDING |
+| `drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c` | +10/-17 | bonded DSI：每次 bias 使能都写 PLL_SYSTEM_MUXES，回到 7.3.8 语义 | 只影响 bonded DSI；disable 侧计数保留 | UPSTREAM-PENDING |
+| `drivers/gpu/drm/msm/dsi/phy/dsi_phy.h` | +0/-1 | 删除只给 pre-seed 用的 `pll_data` | 无其他使用者 | MERGED |
 | `drivers/gpu/drm/msm/dsi/dsi_host.c` | +49/-18 | DSI DSC slice/双 DSI tx buffer（B9） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/msm_gem_submit.c` | +13/-4 | 大 submit vmalloc 回退（B5） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/msm_gpu.c` | +39/-0 | GPU busy/devfreq（B4） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
@@ -144,26 +145,32 @@ if (!regmap)
 
 这正是之前 Sashiko 指出、已经撤回的 wcd v1：跳过 RX 状态复查，返回值也不对。已回到 7.4 实现。以后如果恢复修复，应使用正确的 codec regmap/复查循环，而不是 early return。
 
-### 2.3 bonded dual-DSI：用 Qianhui Xu v3 的 PLL_SYSTEM_MUXES 修复
+### 2.3 bonded dual-DSI：每次 bias 使能都要写 PLL_SYSTEM_MUXES
 
-7.3 上 liuqin 必须启用 bonded DSI，否则屏幕不亮。`44784327815b` 在 v7.3-rc1 回退了 `93c97bc8d85d`，因为旧修复破坏了
-非 bonded 的 clock divider；v7.3.8 和 v7.4 都继承了这个回退。回退后 `PLL_SYSTEM_MUXES` 在首次 PHY enable 时不会被
-写成 0xc0，bonded 面板会黑屏。
+7.3 上 liuqin 必须启用 bonded DSI，否则屏幕不亮。`44784327815b` 在 v7.3-rc1
+回退了 `93c97bc8d85d`，因为旧修复破坏了非 bonded 的 clock divider；
+v7.3.8 和 v7.4 都继承了这个回退。回退后 `PLL_SYSTEM_MUXES` 在首次 PHY
+enable 时不会被写成 0xc0，bonded 面板会黑屏。
+
+7.3.8 设备树靠 kernel-ark `4a7fbdacffaa` 恢复：让
+`dsi_pll_enable_pll_bias()` 每次调用都写 mux，计数只 gate disable。
+
+测试树先按 Xu Qianhui v3（`ae0261861e56`）加了一行早期写，实机仍然黑屏。
+原因是位置：那一行在 `dsi_7nm_phy_enable()` 的 PLL core reset 和
+`CTRL_0 = 0x7f` 全块上电之前，之后的 `vco_set_rate()`/`vco_prepare()` 都
+因计数非零提前返回，没有任何一次写在“复位完成、块已上电、PLL 启动前”
+这个窗口。
+
+已改为恢复 7.3.8 语义：`enable_pll_bias()` 无条件写 `CNTRL_0` +
+`PLL_SYSTEM_MUXES`，`disable_pll_bias()` 继续用计数阻止提前断电；
+`phy_enable()`/`phy_disable()` 的 pre-seed 和 `pll_data` 删除。这样
+`PLL_SYSTEM_MUXES` 在 `vco_prepare()` 里、PLL 启动之前被写入，和 7.3.8
+的可用序列一致，同时保留 `cb55f39bf7b1` 对未 prepare PLL 的速率回读保护。
+分析见 [`DISPLAY-BONDED-PLL.zh-CN.md`](DISPLAY-BONDED-PLL.zh-CN.md)。
 
 **Junjie Cao 的 NT36532 v3 不能解决这个问题**：它负责面板数据、双 DSI
 attach 和 DSC，不会编程 PHY 的 `PLL_SYSTEM_MUXES`。主线面板驱动和 PHY
 修复是两件事。
-
-已在测试树采用 Xu Qianhui 的 v3（Reviewed-by: Dmitry Baryshkov，
-Tested-by: Jianfeng Liu，Xiaomi Pad 5 Pro 同类型 bonded 面板）：
-
-```c
-writel(0xc0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
-```
-
-位置在 `dsi_7nm_phy_enable()` 的 CTRL_0 上电写之后、同一把锁内；
-`pll_enable_cnt`/`pll_data` 和 7.4 的 refcount 全部保留，因此不会重新
-引入当初导致 revert 的非 bonded 回归。commit `ae0261861e56`。
 
 ### 2.4 of/platform 是 no-op（已删）
 
@@ -239,5 +246,5 @@ liuqin 只有一颗 KTZ8866；不引入 fork 的双芯片全局指针/EPROBE_DEF
 1. push `liuqin-7.4-test` 跑 CI；
 2. 按编译错误修 7.4 API/Kconfig；
 3. 上机先确认屏幕，再确认 UFS/USB；
-4. 如果 bonded DSI 不亮，再评估是否需要 B11 的最小修正，而不是恢复旧 PHY 文件；
+4. 面板点亮后做 DPMS 循环和挂起/恢复，确认 mux 每次都被重写；
 5. 上游拆分时重做 sc8280xp/panel 两个例外。
