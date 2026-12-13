@@ -93,6 +93,17 @@ if [ "${ABL_DTB02_IDS:-0}" = 1 ]; then
 	mv -f "$boot_dtb.stockids" "$boot_dtb"
 fi
 
+# The kernel matches the machine, UBWC and PD tables on the root compatible.
+# Identity mirroring must keep our board compatible, otherwise the running
+# kernel silently sees the stock "qcom,cape" machine and the tablet-specific
+# tables no longer match.
+"$dtc" -I dtb -O dts -o "$boot_dtb.compat.dts" "$boot_dtb" 2>/dev/null
+grep -q 'compatible = "xiaomi,liuqin"' "$boot_dtb.compat.dts" || {
+	echo "error: boot DTB root compatible lost the mainline board identity" >&2
+	exit 1
+}
+rm -f "$boot_dtb.compat.dts"
+
 # The bootloader always applies a stock liuqin DTBO overlay to whatever DTB
 # this image carries, and aborts the boot outright when that apply fails. It
 # fails on a mainline DTB for want of a __symbols__ node. Setting

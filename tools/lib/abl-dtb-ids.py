@@ -31,14 +31,18 @@ from pathlib import Path
 # Root properties the ABL DT-selection path is known or suspected to read.
 # Present in the stock DTB -> copied verbatim; absent -> deleted from ours.
 MIRROR_PROPS = (
-    "model",
-    "compatible",
     "qcom,msm-id",
     "qcom,board-id",
     "qcom,pmic-id",
     "qcom,rtic-id",
     "xiaomi,miboard-id",
 )
+
+# Keep the mainline model and compatible.  They are not part of the ABL
+# selection identity we mirror, and the kernel needs the board compatible for
+# machine matching (UBWC, PD mapper, cpufreq blocklist).  Mirroring the stock
+# "qcom,cape-mtp"/"qcom,cape"/"qcom,mtp" here silently defeated that match.
+KEEP_BOOT_PROPS = ("model", "compatible")
 
 # Root properties of ours with no counterpart in the stock DTB and no job in
 # the bootloader; deleted so the root property set matches the accepted DTB.
@@ -111,6 +115,7 @@ def main():
         name
         for name in stock_props
         if name not in MIRROR_PROPS and name not in KEEP_PROPS
+        and name not in KEEP_BOOT_PROPS
     ]
     if unclassified:
         raise SystemExit(
@@ -126,7 +131,7 @@ def main():
 
     kept, deleted = [], []
     for name, line in boot_props.items():
-        if name in KEEP_PROPS:
+        if name in KEEP_PROPS or name in KEEP_BOOT_PROPS:
             kept.append(line)
         elif name in MIRROR_PROPS:
             if name not in stock_props:
@@ -159,8 +164,12 @@ def main():
                     f"error: output root property {name} does not match the "
                     f"stock value: {out_props.get(name)!r}"
                 )
-        elif name in out_props:
-            raise SystemExit(f"error: output still carries {name}")
+    for name in KEEP_BOOT_PROPS:
+        if out_props.get(name) != boot_props.get(name):
+            raise SystemExit(
+                f"error: output root property {name} was not kept from the "
+                f"mainline boot DTB: {out_props.get(name)!r}"
+            )
     for name in DELETE_PROPS:
         if name in out_props:
             raise SystemExit(f"error: output still carries {name}")
