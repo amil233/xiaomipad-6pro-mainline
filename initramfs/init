@@ -1009,8 +1009,18 @@ start_stage1_telnet() {
 	if [ -f /run/telnetd.pid ]; then
 		kill "$(cat /run/telnetd.pid)" 2>/dev/null || true
 	fi
-	telnetd -F -b 192.168.7.2:2323 -l /bin/sh &
-	echo $! >/run/telnetd.pid
+	# Bind every address instead of one literal one: the usb0 address can be
+	# assigned by the gadget a moment before this runs, and a failed
+	# address-specific bind used to leave the shell silently unavailable.
+	telnetd -F -p 2323 -l /bin/sh &
+	stage1_telnetd_pid=$!
+	echo "$stage1_telnetd_pid" >/run/telnetd.pid
+	sleep 1
+	if [ -d "/proc/$stage1_telnetd_pid" ]; then
+		log "telnetd listening on port 2323 (pid $stage1_telnetd_pid)"
+	else
+		log "critical: telnetd exited immediately; no remote shell"
+	fi
 }
 
 if [ -n "$udc_name" ]; then
