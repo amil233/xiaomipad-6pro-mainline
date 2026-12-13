@@ -76,10 +76,7 @@ analysis_dir=${STOCK_ANALYSIS_DIR:-"$project_root/tools/local/roms/liuqin/$stock
 # property the DT-selection path reads is mirrored byte-for-byte from the
 # accepted DTB, so private checks see exactly what they demonstrably accepted.
 if [ "${ABL_DTB02_IDS:-0}" = 1 ]; then
-	# CI passes STOCK_BASE_DIR but not the local analysis tree; use the
-	# provided base directory first, and fall back to the ROM checkout only
-	# for a local run that did not set it.
-	stock_soc_dtb=${STOCK_SOC_DTB:-"${STOCK_BASE_DIR:-$analysis_dir/vendor_boot/dtbs}/dtb-02.dtb"}
+	stock_soc_dtb=${STOCK_SOC_DTB:-"$analysis_dir/vendor_boot/dtbs/dtb-02.dtb"}
 	[ -f "$stock_soc_dtb" ] || {
 		echo "error: stock dtb-02.dtb is unavailable: $stock_soc_dtb" >&2
 		exit 1
@@ -95,17 +92,6 @@ if [ "${ABL_DTB02_IDS:-0}" = 1 ]; then
 		--dtc "$dtc"
 	mv -f "$boot_dtb.stockids" "$boot_dtb"
 fi
-
-# The kernel matches the machine, UBWC and PD tables on the root compatible.
-# Identity mirroring must keep our board compatible, otherwise the running
-# kernel silently sees the stock "qcom,cape" machine and the tablet-specific
-# tables no longer match.
-"$dtc" -I dtb -O dts -o "$boot_dtb.compat.dts" "$boot_dtb" 2>/dev/null
-grep -q '"qcom,sm8450"' "$boot_dtb.compat.dts" || {
-	echo "error: boot DTB root compatible lost the mainline SoC identity" >&2
-	exit 1
-}
-rm -f "$boot_dtb.compat.dts"
 
 # The bootloader always applies a stock liuqin DTBO overlay to whatever DTB
 # this image carries, and aborts the boot outright when that apply fails. It
@@ -168,11 +154,10 @@ fi
 if [ "${ABL_DTB02_IDS:-0}" = 1 ]; then
 	if ! grep -q 'qcom,msm-id = <0x213 0x10000>;' "$boot_dts" || \
 		! grep -q 'qcom,board-id = <0x00 0x00>;' "$boot_dts" || \
-		! grep -q '"qcom,capep"' "$boot_dts" || \
-		! grep -q '"qcom,sm8450"' "$boot_dts" || \
+		! grep -q 'compatible = "qcom,capep";' "$boot_dts" || \
 		grep -q 'xiaomi,miboard-id' "$boot_dts" || \
 		grep -q 'chassis-type' "$boot_dts"; then
-		echo "error: the boot DTB does not carry the mirrored ABL IDs with the mainline compatible" >&2
+		echo "error: the boot DTB does not mirror the accepted dtb-02 identity" >&2
 		exit 1
 	fi
 else

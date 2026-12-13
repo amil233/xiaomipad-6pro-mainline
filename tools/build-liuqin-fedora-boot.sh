@@ -149,7 +149,7 @@ PY
 KERNEL_OUT="$kernel_out" IMAGE="$image" DTB="$out_dir/input.dtb" \
 	RAMDISK="$out_dir/liuqin-firstboot.cpio.gz" DTC="$dtc" FDTOVERLAY="$fdtoverlay" \
 	MKBOOTIMG_DIR="$mk_dir" STOCK_OVERLAY_DIR="$stock_overlay_dir" STOCK_BASE_DIR="$stock_base_dir" \
-	ABL_OVERLAY_SINK=1 ABL_DTB02_IDS=1 CMDLINE="$cmdline" HEADER_CMDLINE= \
+	ABL_OVERLAY_SINK=1 ABL_DTB02_IDS=0 CMDLINE="$cmdline" HEADER_CMDLINE= \
 	OUT_DIR="$out_dir/boot" sh "$project_root/tools/lib/build-bootimg.sh"
 mv "$out_dir/boot/boot-liuqin-firstboot.img" "$out_dir/boot-liuqin-native.img"
 

@@ -32,18 +32,13 @@ from pathlib import Path
 # Present in the stock DTB -> copied verbatim; absent -> deleted from ours.
 MIRROR_PROPS = (
     "model",
+    "compatible",
     "qcom,msm-id",
     "qcom,board-id",
     "qcom,pmic-id",
     "qcom,rtic-id",
     "xiaomi,miboard-id",
 )
-
-# The ABL private DT-selection check wants the accepted stock identity.  The
-# kernel, however, matches UBWC/PD/cpufreq on the mainline board compatible.
-# Keep the stock values first (what the ABL compares) and append the mainline
-# ones, so both the bootloader and the kernel find what they need.
-COMPAT_PROP = "compatible"
 
 # Root properties of ours with no counterpart in the stock DTB and no job in
 # the bootloader; deleted so the root property set matches the accepted DTB.
@@ -91,11 +86,6 @@ def parse_props(region):
     return props
 
 
-def compat_values(line):
-    """Quoted compatible strings from a compatible property line."""
-    return re.findall(r'"([^"]+)"', line or "")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--boot-dtb", required=True)
@@ -121,7 +111,6 @@ def main():
         name
         for name in stock_props
         if name not in MIRROR_PROPS and name not in KEEP_PROPS
-        and name != COMPAT_PROP
     ]
     if unclassified:
         raise SystemExit(
@@ -134,18 +123,9 @@ def main():
     source = decode(dtc, boot_dtb)
     start, end = root_region(source)
     boot_props = parse_props(source[start:end])
-    stock_compat = compat_values(stock_props.get(COMPAT_PROP))
-    boot_compat = compat_values(boot_props.get(COMPAT_PROP))
-    if not stock_compat or not boot_compat:
-        raise SystemExit("error: stock or boot DTB has no root compatible")
-    merged_compat = list(dict.fromkeys(stock_compat + boot_compat))
-    compat_line = "\t" + COMPAT_PROP + " = " + \
-        ", ".join(f'"{value}"' for value in merged_compat) + ";"
 
     kept, deleted = [], []
     for name, line in boot_props.items():
-        if name == COMPAT_PROP:
-            continue
         if name in KEEP_PROPS:
             kept.append(line)
         elif name in MIRROR_PROPS:
@@ -160,8 +140,7 @@ def main():
             )
     mirrored = [stock_props[name] for name in MIRROR_PROPS if name in stock_props]
     patched = (
-        source[:start] + "\n".join(mirrored + [compat_line] + kept) +
-        "\n" + source[end:]
+        source[:start] + "\n".join(mirrored + kept) + "\n" + source[end:]
     )
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -180,17 +159,8 @@ def main():
                     f"error: output root property {name} does not match the "
                     f"stock value: {out_props.get(name)!r}"
                 )
-    if set(compat_values(out_props.get(COMPAT_PROP))) != set(merged_compat):
-        raise SystemExit(
-            "error: output compatible does not contain the union of the stock "
-            f"and mainline values: {out_props.get(COMPAT_PROP)!r}"
-        )
-    for name in MIRROR_PROPS:
-        if name in stock_props and out_props.get(name) != stock_props[name]:
-            raise SystemExit(
-                f"error: output root property {name} does not match the "
-                f"stock value: {out_props.get(name)!r}"
-            )
+        elif name in out_props:
+            raise SystemExit(f"error: output still carries {name}")
     for name in DELETE_PROPS:
         if name in out_props:
             raise SystemExit(f"error: output still carries {name}")
