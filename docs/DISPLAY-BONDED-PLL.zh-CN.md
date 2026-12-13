@@ -125,3 +125,32 @@ Qianhui v3 的早期写。`dsi_pll_disable_pll_bias()` 不动：计数非零时�
 - 和 v3 的作者/Reviewer 对齐，避免两个补丁重复。
 
 测试树先按上面的最小改动跑通，拆上游系列时再整理成独立 commit。
+
+## 2026-12-13 修正：这不能解释“rescue 能亮、进系统才黑”
+
+实机反馈：同一个 boot.img（`390f6408877f`）在 stage-1 rescue 里面板正常，
+`switch_root` 进系统后才黑。这条观察否定了“DSI 链路没起来”的判断：
+
+- 测试 config 里 `CONFIG_DRM_FBDEV_EMULATION=y`、`CONFIG_FRAMEBUFFER_CONSOLE=y`，
+  `CONFIG_DRM_SIMPLEDRM`/`FB_SIMPLE` 都是 off，所以 rescue 的画面只能是
+  msm 自己的 fbdev/fbcon 扫出来的；
+- 逐文件对照 7.3.8 与 7.4 测试树：`dsi_host.c`、`dsi_manager.c`、
+  `dpu_crtc.c`、`dpu_plane.c`、`dpu_kms.c` 只差 7.4 的 API 迁移
+  （`atomic_create_state`、`devm_kzalloc_obj`），`dpu_encoder.c`、
+  `dpu_core_perf.c`、`panel-novatek-nt36532.c` 完全相同，DTS 只差
+  `qcom,sm8450` fallback 和 iris 节点。
+
+也就是说 **面板的硬件编程路径在两棵树里是同一份代码**，黑屏不是 DSI/PHY
+编程错误。差异只可能出在 console 阶段不会走、合成器阶段才会走的部分：
+GPU 提交/渲染、GEM 的 vmap/mmap（7.4 移除了 pages 数组）、以及 7.4 新的
+DRM client/fbdev 交接。
+
+因此在面板驱动里加了 `lifecycle: prepare/enable/disable/unprepare`
+打点（测试树 commit `c4c8a1bc4be8`，拆上游前删除），下一次启动的 dmesg
+可以直接区分：
+
+- 有 `disable` 没有 `enable`：面板被关掉没回来，问题在交接/提交失败；
+- `enable` 正常但仍是黑屏：面板在扫，问题在 GPU/合成器出图。
+
+上面的 bonded PLL mux 修复仍然保留（它让 7.4 的序列回到 7.3.8 验证过的
+写法），但它不是这一现象的原因。
