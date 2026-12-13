@@ -81,32 +81,48 @@ bonded 双 DSI 里从 PHY 的写入路径也要经过同一个 helper。Qianhui 
 divider 编程，别的平台会选错显示模式。所以它只能作为 kernel-ark 的设备
 delta 或测试树临时状态，不能原样进 7.4 的上游系列。
 
-### 7.4 原生修复（`09d24cd732b0`）
+### 7.4 原生修复（`dd6bdcbc6fff`）
 
-保留 7.4 的 `pll_enable_cnt`、pre-seed 和 `pll_data`，只补上缺失的那次
-写入，位置放在 `dsi_pll_7nm_vco_prepare()`：
+两次尝试都失败了，这本身说明了根因不在“少写一次 mux”：
 
-```text
-dsi_pll_enable_pll_bias(master)     pre-seed 后 early-return
-dsi_pll_enable_pll_bias(slave)      pre-seed 后 early-return
-writel(0xc0, master->pll_base + SYSTEM_MUXES)   <-- 新增
-writel(0xc0, slave->pll_base  + SYSTEM_MUXES)   <-- 新增
-writel(BIT(0), CMN_PLL_CNTRL)       VCO 启动
+- v3（`ae0261861e56`）：在 `dsi_7nm_phy_enable()` 里补写 mux，实机仍黑；
+- `09d24cd732b0`：改到 `vco_prepare()`、VCO 启动前写 mux，实机仍黑。
+
+根因是 pre-seed 本身：`cb55f39bf7b1` 的 `pll_enable_cnt = 1` 假设“PHY
+enable 就是给 PLL 上电的动作”，于是之后 `dsi_pll_enable_pll_bias()` 全部
+提前返回。这个假设只对 standalone PHY 成立。bonded 双 DSI 共享一颗 PLL，
+而 PLL 是在 PHY enable 之前就被 `vco_set_rate()` 配置的；pre-seed 让那时
+的 bias helper 提前返回，PLL 的容量/偏置与 `PLL_SYSTEM_MUXES` 都没有按
+序列编程：`CTRL_0` 的 `PLL_SHUTDOWNB` 与 `PLL_SYSTEM_MUXES` 没有在
+`vco_set_rate()`/`vco_prepare()` 里被完整重写一遍。
+
+修复（`dd6bdcbc6fff`）：pre-seed 只给 `MSM_DSI_PHY_STANDALONE`：
+
+```c
+if (phy->usecase == MSM_DSI_PHY_STANDALONE) {
+	spin_lock_irqsave(&pll->pll_enable_lock, flags);
+	pll->pll_enable_cnt = 1;
+	spin_unlock_irqrestore(&pll->pll_enable_lock, flags);
+}
+
+/* de-assert digital and pll power down */
+writel(DIGTOP_PWRDN_B | PLL_SHUTDOWNB, base + CTRL_0);
 ```
 
-这个位置和 7.3.8 可用序列里 bias helper 的位置完全相同：`vco_prepare()`
-开头、`CMN_PLL_CNTRL = BIT(0)` 之前。区别只是 7.3.8 的 helper 会在这一
-刻重新做一遍 `CNTRL_0` + mux，而 7.4 的计数让它提前返回，所以把 mux 这
-一步单独补回来。master 和 bonded slave 各写一份。
+bonded 的 usecase 是 `MASTER`/`SLAVE`（`dsi_manager.c:99-101` 在 host
+注册前就设好），所以它们不走 pre-seed，bias helper 会在
+`vco_set_rate()`/`vco_prepare()` 里以计数 0 正常执行——这正是
+`93c97bc8d85d` 给这台机器带来的可用序列；standalone 保持 7.4 原样，
+`44784327815b` 回退所保护的非 bonded 路径一行都没动。
 
-非 bonded 路径完全不变：pre-seed、计数、bias helper、divider 编程都没动，
-只是多写了一次本来就该是 0xc0 的寄存器。
+这不是“照抄 7.3.8”：standalone 的行为、计数、锁、pre-seed 语义都保留，
+只有 bonded 的 PHY 换回完整 bias 序列。
 
 ### 回退
 
-如果实机仍不亮，本地分支 `dsi-revert-fallback`（`0b053328d16b`）就是
-`93c97bc8d85d` 本身，是这台机器验证过的状态；把它推到 `liuqin-7.4-test`
-即可回到已知可用的设备配置。
+如果这一版仍不亮，本地分支 `dsi-revert-fallback`（`0b053328d16b`）是
+`93c97bc8d85d` 的完整版本（连 standalone 也不 pre-seed），在这台机器上
+验证过可用；把它推到 `liuqin-7.4-test` 即可回到已知可用的设备配置。
 
 ## 上机验证
 

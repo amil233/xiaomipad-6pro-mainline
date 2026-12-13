@@ -50,7 +50,7 @@
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_hw_mdss.h` | +1/-1 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c` | +56/-0 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c` | +11/-2 | DPU 四 mixer/双 DSI/OPP（B6/B8） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
-| `drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c` | +14/-1 | bonded DSI：在 `vco_prepare()` 启动 VCO 前写 PLL_SYSTEM_MUXES（master + slave） | 保留 7.4 refcount/pre-seed，非 bonded 不变 | UPSTREAM-PENDING |
+| `drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c` | +15/-4 | bonded DSI：pre-seed 只给 standalone PHY，bonded 让 bias helper 正常跑 | standalone 保持 7.4，非 bonded 不变 | UPSTREAM-PENDING |
 | `drivers/gpu/drm/msm/dsi/dsi_host.c` | +49/-18 | DSI DSC slice/双 DSI tx buffer（B9） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/msm_gem_submit.c` | +13/-4 | 大 submit vmalloc 回退（B5） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
 | `drivers/gpu/drm/msm/msm_gpu.c` | +39/-0 | GPU busy/devfreq（B4） | 共享驱动；已合并 7.4，其他板不在此配置启动 | MERGED |
@@ -164,12 +164,15 @@ enable 时不会被写成 0xc0，bonded 面板会黑屏。
 它因为破坏非 bonded 的 clock divider 被 `44784327815b` 回退，不能原样
 作为 7.4 的最终修复。
 
-测试树现在用 7.4 原生版本 `09d24cd732b0`：保留 `pll_enable_cnt` 和
-pre-seed，只在 `dsi_pll_7nm_vco_prepare()` 里、两次 bias 调用之后、
-`CMN_PLL_CNTRL = BIT(0)` 之前，给 master 和 bonded slave 各写一次
-`PLL_SYSTEM_MUXES = 0xc0`。这个窗口里 core reset 已释放、块已上电、
-VCO 未启动，写不会丢；非 bonded 路径完全不变。回退分支
-`dsi-revert-fallback` 是验证过的 `93c97bc8d85d` 状态。
+两次局部补写都失败（v3 在 `phy_enable()`、`09d24cd732b0` 在
+`vco_prepare()`），根因是 pre-seed 本身：bonded 的共享 PLL 在 PHY
+enable 之前就被 `vco_set_rate()` 配置，pre-seed 让 bias helper 提前返回。
+
+现在用 `dd6bdcbc6fff`：pre-seed 只对 `MSM_DSI_PHY_STANDALONE` 生效，
+bonded 的 `MASTER`/`SLAVE` 不 pre-seed，bias helper 正常执行，即
+`93c97bc8d85d` 给这台机器的序列；standalone 保持 7.4，非 bonded 的
+divider 路径不变。回退分支 `dsi-revert-fallback` 是完整
+`93c97bc8d85d`，验证过可用。
 分析见 [`DISPLAY-BONDED-PLL.zh-CN.md`](DISPLAY-BONDED-PLL.zh-CN.md)。
 
 **Junjie Cao 的 NT36532 v3 不能解决这个问题**：它负责面板数据、双 DSI
