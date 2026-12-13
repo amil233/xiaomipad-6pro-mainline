@@ -101,8 +101,8 @@ fi
 # kernel silently sees the stock "qcom,cape" machine and the tablet-specific
 # tables no longer match.
 "$dtc" -I dtb -O dts -o "$boot_dtb.compat.dts" "$boot_dtb" 2>/dev/null
-grep -q 'compatible = "xiaomi,liuqin"' "$boot_dtb.compat.dts" || {
-	echo "error: boot DTB root compatible lost the mainline board identity" >&2
+grep -q '"qcom,sm8450"' "$boot_dtb.compat.dts" || {
+	echo "error: boot DTB root compatible lost the mainline SoC identity" >&2
 	exit 1
 }
 rm -f "$boot_dtb.compat.dts"
@@ -168,7 +168,8 @@ fi
 if [ "${ABL_DTB02_IDS:-0}" = 1 ]; then
 	if ! grep -q 'qcom,msm-id = <0x213 0x10000>;' "$boot_dts" || \
 		! grep -q 'qcom,board-id = <0x00 0x00>;' "$boot_dts" || \
-		! grep -q 'compatible = "xiaomi,liuqin"' "$boot_dts" || \
+		! grep -q '"qcom,capep"' "$boot_dts" || \
+		! grep -q '"qcom,sm8450"' "$boot_dts" || \
 		grep -q 'xiaomi,miboard-id' "$boot_dts" || \
 		grep -q 'chassis-type' "$boot_dts"; then
 		echo "error: the boot DTB does not carry the mirrored ABL IDs with the mainline compatible" >&2

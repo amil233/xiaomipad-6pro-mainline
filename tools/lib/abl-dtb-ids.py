@@ -31,6 +31,7 @@ from pathlib import Path
 # Root properties the ABL DT-selection path is known or suspected to read.
 # Present in the stock DTB -> copied verbatim; absent -> deleted from ours.
 MIRROR_PROPS = (
+    "model",
     "qcom,msm-id",
     "qcom,board-id",
     "qcom,pmic-id",
@@ -38,11 +39,11 @@ MIRROR_PROPS = (
     "xiaomi,miboard-id",
 )
 
-# Keep the mainline model and compatible.  They are not part of the ABL
-# selection identity we mirror, and the kernel needs the board compatible for
-# machine matching (UBWC, PD mapper, cpufreq blocklist).  Mirroring the stock
-# "qcom,cape-mtp"/"qcom,cape"/"qcom,mtp" here silently defeated that match.
-KEEP_BOOT_PROPS = ("model", "compatible")
+# The ABL private DT-selection check wants the accepted stock identity.  The
+# kernel, however, matches UBWC/PD/cpufreq on the mainline board compatible.
+# Keep the stock values first (what the ABL compares) and append the mainline
+# ones, so both the bootloader and the kernel find what they need.
+COMPAT_PROP = "compatible"
 
 # Root properties of ours with no counterpart in the stock DTB and no job in
 # the bootloader; deleted so the root property set matches the accepted DTB.
@@ -90,6 +91,11 @@ def parse_props(region):
     return props
 
 
+def compat_values(line):
+    """Quoted compatible strings from a compatible property line."""
+    return re.findall(r'"([^"]+)"', line or "")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--boot-dtb", required=True)
@@ -115,7 +121,7 @@ def main():
         name
         for name in stock_props
         if name not in MIRROR_PROPS and name not in KEEP_PROPS
-        and name not in KEEP_BOOT_PROPS
+        and name != COMPAT_PROP
     ]
     if unclassified:
         raise SystemExit(
@@ -128,10 +134,19 @@ def main():
     source = decode(dtc, boot_dtb)
     start, end = root_region(source)
     boot_props = parse_props(source[start:end])
+    stock_compat = compat_values(stock_props.get(COMPAT_PROP))
+    boot_compat = compat_values(boot_props.get(COMPAT_PROP))
+    if not stock_compat or not boot_compat:
+        raise SystemExit("error: stock or boot DTB has no root compatible")
+    merged_compat = list(dict.fromkeys(stock_compat + boot_compat))
+    compat_line = "\t" + COMPAT_PROP + " = " + \
+        ", ".join(f'"{value}"' for value in merged_compat) + ";"
 
     kept, deleted = [], []
     for name, line in boot_props.items():
-        if name in KEEP_PROPS or name in KEEP_BOOT_PROPS:
+        if name == COMPAT_PROP:
+            continue
+        if name in KEEP_PROPS:
             kept.append(line)
         elif name in MIRROR_PROPS:
             if name not in stock_props:
@@ -145,7 +160,8 @@ def main():
             )
     mirrored = [stock_props[name] for name in MIRROR_PROPS if name in stock_props]
     patched = (
-        source[:start] + "\n".join(mirrored + kept) + "\n" + source[end:]
+        source[:start] + "\n".join(mirrored + [compat_line] + kept) +
+        "\n" + source[end:]
     )
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -164,11 +180,16 @@ def main():
                     f"error: output root property {name} does not match the "
                     f"stock value: {out_props.get(name)!r}"
                 )
-    for name in KEEP_BOOT_PROPS:
-        if out_props.get(name) != boot_props.get(name):
+    if set(compat_values(out_props.get(COMPAT_PROP))) != set(merged_compat):
+        raise SystemExit(
+            "error: output compatible does not contain the union of the stock "
+            f"and mainline values: {out_props.get(COMPAT_PROP)!r}"
+        )
+    for name in MIRROR_PROPS:
+        if name in stock_props and out_props.get(name) != stock_props[name]:
             raise SystemExit(
-                f"error: output root property {name} was not kept from the "
-                f"mainline boot DTB: {out_props.get(name)!r}"
+                f"error: output root property {name} does not match the "
+                f"stock value: {out_props.get(name)!r}"
             )
     for name in DELETE_PROPS:
         if name in out_props:
