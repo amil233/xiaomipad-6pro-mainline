@@ -1,145 +1,79 @@
 # 工作优先级（2026-12-16）
 
-这份文件回答“现在先做什么、后做什么、为什么”。当前设备状态看
-[`STATUS.zh-CN.md`](STATUS.zh-CN.md)。
+当前状态看 [`STATUS.zh-CN.md`](STATUS.zh-CN.md)。
 
-## 0. 结论
+## 结论
 
-1. **设备就是测试机。** 出问题直接 fastboot 重刷，只要保留一份已知可启动的
-   boot.img 和对应内核模块即可。
-2. **先保住可持续的上游工作流。** `b4` 和 `linux/` 的上游流程是后续所有补丁
-   的基础，不影响设备。
-3. **当前迁移三项：音频调音 → 待机 → 视频硬编/硬解。** 相机不是当前目标，
-   作为 backlog。
-4. **上游化与迁移并行。** 通用内核修复可以按当前流程准备；板级补丁等 DTS 和
-   设备验证。
-5. **上游只用 `torvalds/linux`；参考项目不是上游。** 只读参考留在
-   `liuqin-fedora/`。
+1. 设备是测试机：保留一份已知可启动的 boot.img 和对应内核模块即可快速回退。
+2. 设备内核在 `kernel-ark/liuqin-fedora`，上游补丁在 `linux/`，两条线分开。
+3. 当前迁移顺序：音频调音 → 待机 → 视频硬编/硬解。相机是 backlog，不排期。
 
-## 1. 当前基线
+## 基线
 
 | 项 | 状态 |
 |---|---|
-| 设备内核 | `kernel-ark/liuqin-fedora`，7.3.8 + Fedora 补丁 + 设备提交，已实机启动 |
+| 内核 | kernel-ark `liuqin-fedora`：7.3.8 + Fedora 补丁 + 设备提交 |
 | 根 | Fedora 45 KDE Plasma Mobile，`userdata` ext4，A 槽启动 |
-| 可用 | 启动、显示、触控、音频、传感器、Wi-Fi、`dnf`、首次设置 |
-| 集成 | `xiaomipad-6pro-mainline/liuqin-installer-fedora` 的 `fedora-rootfs` 工作流 |
-| 上游 | `linux/master` 同步 v7.4-rc7 之后；板级草稿 `liuqin-sm8475`；测试树 `liuqin-7.4-test` |
-| 工具 | `b4` 在 `~/.local/bin/b4`；上游流程见 [`KERNEL-WORKFLOW.zh-CN.md`](KERNEL-WORKFLOW.zh-CN.md) |
+| 上游 | `linux/master` 跟随 `torvalds/linux`；板级草稿 `liuqin-sm8475`；测试树 `liuqin-7.4-test` |
+| 工具 | `b4` 在 `~/.local/bin/b4`，流程见 `KERNEL-WORKFLOW.zh-CN.md` |
 
-## 2. 优先级总表
+## 优先级
 
-| 优先级 | 工作 | 主要收益 | 依赖 | 说明 |
-|---|---|---|---|---|
-| P0 | 上游工作流（`b4`/git） | 上游化可持续 | `linux/`、邮件配置 | 见 `KERNEL-WORKFLOW` |
-| P0 | 工作区保持单入口、少分支 | 不迷失现状 | 无 | 本次整理已完成，见根 `README.md` |
-| P1 | 音频调音 | 日常体验最直接 | 设备、原厂调音文件 | 先 stereo，quad 后置 |
-| P1 | 待机 | 电池与发热收益大 | DTB 装配、真机电流测试 | DTB 修正和 suspend 日志先做 |
-| P2 | 视频硬编/硬解 | 播放/录制体验 | 7.3.8 基座、Iris 固件 | 独立 boot 测试 |
-| P2（并行） | 通用内核上游 | 长期维护成本下降 | `b4`、主线分支 | 先发不依赖 DTS 的修复 |
-| Backlog | 相机全栈 | 前后摄可用 | DTS、libcamera、固件、应用 | 不是当前目标，需要时再排期 |
+| 优先级 | 工作 | 主要收益 | 依赖 |
+|---|---|---|---|
+| P0 | 上游工作流（`b4`/git） | 上游化可持续 | `linux/`、邮件配置 |
+| P1 | 音频调音 | 日常体验 | 设备、原厂调音文件 |
+| P1 | 待机 | 电池与发热 | DTB 装配、真机电流测试 |
+| P2 | 视频硬编/硬解 | 播放/录制 | 7.3.8 基座、Iris 固件 |
+| P2（并行） | 通用内核上游 | 长期维护成本 | `b4`、主线分支 |
+| Backlog | 相机 | 前后摄可用 | DTS、libcamera、固件、应用 |
 
-## 3. 三项迁移
+## 三项迁移
 
-### 3.1 音频调音（P1）
+### 音频调音（P1）
 
-**迁移什么**
+- 迁移原厂四声道 Music 调音：Digital PCM 817（0 dB）、Analog 18、DRE、
+  HW Noise Gate 的 idle/active 值；`HiFi.conf` 的校准 gate 和
+  `liuqin_speaker` 的 `LibraryConfig` hook。可选迁移 `HiFi-Quad.conf` 和
+  `50-quad-upmix.conf`。
+- 原厂调音文件不能公开再分发，由用户从自己的 ROM 提取；集成仓只放 staging
+  工具和校验和。当前内核只有 `set_tdm_slot`，先做 stereo，quad 等内核补丁。
+- 验收：四声道/音乐/视频/低音量 `speaker-test` 正常；
+  `Speaker Calibration Loaded` 为 1，`amixer` 读回 817/18/DRE/NG；无破音、
+  无反复限幅、无过热。
+- 安全 gate 保留，未标定不放开硬件音量。
 
-- 原厂四声道 Music 调音：Digital PCM 817（0 dB）、Analog 18、DRE、HW Noise Gate
-  的 idle/active 值。
-- `HiFi.conf` 里“校准已加载才放开音量”的 gate，以及 `liuqin_speaker` 的
-  `LibraryConfig` hook。
-- 可选：`HiFi-Quad.conf` 和 `50-quad-upmix.conf`（真 4.0 + 立体声上混）。
+### 待机（P1）
 
-**不迁移什么**
-
-- psych 的 GNOME 音频定制、`snapshot`/`showtime` 包装、KDE 默认值。
-- 未标定就放开硬件音量的写法；安全 gate 保留。
-
-**依赖与测试**
-
-- 原厂调音文件不能公开再分发，只能由用户从自己的 ROM 提取；集成仓只放
-  staging 工具和校验和。
-- `HiFi-Quad` 依赖 `ASPRX1/2 Slot Position` 这类内核控件；当前内核只有
-  `set_tdm_slot`，没有这些控件。先做 stereo，quad 等内核补丁。
-- 音频改动影响扬声器保护；先小音量、短时间试，出错就重刷/回退。
-
-**验收**
-
-- `speaker-test` 四声道、音乐、视频、低音量都正常；
-- `Speaker Calibration Loaded` 为 1，`amixer` 读回 817/18/DRE/NG 符合预期；
-- 无破音、无保护 DSP 反复限幅、无过热。
-
-### 3.2 待机（P1）
-
-**迁移什么**
-
-- `tools/liuqin-standby-dt.py` 的 5 项 DTB 修正：ABL overlay sink 的
+- 迁移 `tools/liuqin-standby-dt.py` 的 5 项 DTB 修正：ABL overlay sink 的
   `#clock-cells`、crypto/PMU 关闭、CAMCC 去掉 `interconnects`、四路面板
-  regulator 去掉 `always-on`。
-- `tools/suspend-log` 的通用采集器（`pre/post`、事件快照、报告）；GNOME 通知
-  记录部分不迁移或改成 KDE 对应物。
+  regulator 去掉 `always-on`；以及 `tools/suspend-log` 的通用采集器。
+- 候选 PM 补丁 `ipcc-suspend`、`early-wake`、`audio-pm` 单独 boot 实验，
+  不阻塞 DTB 修正和日志。
+- 验收：20 分钟、4 小时、整夜待机记录电流/唤醒原因/early wake；屏幕、触控、
+  Wi-Fi、音频、充电唤醒后恢复；失败可刷回已知 boot.img。
 
-**关于内核 PM 补丁**
+### 视频硬编/硬解（P2）
 
-- `kernel/device-extras/ipcc-suspend`、`early-wake`、`audio-pm` 是候选补丁，
-  psych 自己有过夜失败记录。它们可以作为下一轮实验，不阻塞 DTB 修正和日志。
-- 设备是测试机，可以按“单独 boot、记录电流、失败重刷”的方式试；不需要
-  等到“绝对安全”才动。
+- 迁移：Iris2 secure ARP H.264/H.265 编码、H.264 level 下限、DRC
+  `HFI_BUF_FW_FLAG_LAST` 修复（修复 seek(0) 死锁）、可选有界 GMU dump 重试。
+  内核补丁以 psych 的 7.3.7 `media-stack` 为基础重放到 7.3.8/Fedora。
+- 先验解码再验编码；确认 Fedora `linux-firmware` 有匹配 Iris 固件；涉及
+  `arm-smmu-qcom` 和 Iris 固件的 26 个文件，独立 boot 测试。
+- 验收：H.264/H.265 硬解、seek(0)、分辨率切换、长时播放正常；硬编输出可
+  解码；GPU/视频挂起恢复、无 SMMU fault。
+- KDE 验证用 GStreamer/FFmpeg/mpv，不照搬 GNOME Showtime 包装。
 
-**验收**
+## 相机（backlog）
 
-- 20 分钟、4 小时、整夜待机；记录电流、唤醒原因、是否有 early wake；
-- 屏幕、触控、Wi-Fi、音频、充电在唤醒后恢复；
-- 失败能通过已知可启动的 boot.img 重刷回滚。
+需要时再排期：前摄 IMX596、后摄 S5KJN1 + GT9764 对焦、IFE680 ISP、
+PM8350C 闪光、CCI0 上电；camcc SM8475 GDSC/RCG、camss SM8475 VFE/CSID；
+DTS 相机节点、libcamera 配置、EEPROM 校准服务。KDE 侧选择自己的应用，
+不照搬 `liuqin-camera` 包装。相机内核约 2790 行 + DTS + libcamera + 校准。
 
-### 3.3 视频硬编/硬解（P2）
+## 执行顺序
 
-**迁移什么**
-
-- Iris2 secure ARP H.264/H.265 编码、H.264 level 下限；
-- DRC `HFI_BUF_FW_FLAG_LAST` 修复（修复 seek(0) 死锁）；
-- 可选：有界 GMU dump 重试（`0008`）。
-- 内核补丁来自 psych `kernel/experiments/linux-7.3.7/media-stack/patches/`，
-  以 7.3.7 为基线，需要重放到 7.3.8/Fedora。
-
-**不迁移什么**
-
-- GNOME Showtime 的 `GDK_DISABLE` 包装；KDE 用 GStreamer/FFmpeg/mpv 验证即可。
-
-**依赖与测试**
-
-- secure memory/SMMU 改动约 26 个文件，涉及 `arm-smmu-qcom` 和 Iris 固件；
-  失败可能导致 GPU/视频不恢复，用独立 boot 测试即可。
-- 需要确认 Fedora 的 `linux-firmware` 有匹配的 Iris 固件。
-- 先验解码，再验编码；每步保留可回退 boot。
-
-**验收**
-
-- H.264/H.265 硬解、seek(0)、分辨率切换、长时间播放；
-- 硬编输出可被播放器解码；
-- GPU/视频挂起恢复、无 SMMU fault。
-
-## 4. 相机（backlog，不排期）
-
-相机不是当前目标。需要时再单独排期，迁移内容大致是：
-
-- 前摄 IMX596、后摄 S5KJN1 + GT9764 对焦、IFE680 硬件 ISP、PM8350C 闪光、
-  CCI0 上电；
-- camcc SM8475 GDSC/RCG、camss SM8475 VFE/CSID 时钟和停流；
-- DTS 相机节点、libcamera 配置、前后摄 EEPROM 校准服务。
-
-注意：psych 的用户态是 GNOME/libcamera 组合；KDE 侧要选自己的应用，不要照搬
-`liuqin-camera` 包装。相机内核约 2790 行 + DTS + libcamera + 校准，是候选里
-最大的一块。
-
-## 5. 建议执行顺序
-
-1. **维护工作区基线**：设备内核继续走 kernel-ark `liuqin-fedora`；整机走
-   `fedora-rootfs`；每次改动后更新 [`STATUS.zh-CN.md`](STATUS.zh-CN.md)。
-2. **上游**：按 [`UPSTREAM.zh-CN.md`](UPSTREAM.zh-CN.md) 先完成 7.4 测试树和
-   板级草稿的验证；通用修复按 `KERNEL-WORKFLOW` 使用 `b4`，发信/推送由用户执行。
-3. **三项迁移**：音频调音（stereo）→ 待机 DTB + 日志 → 视频硬编/硬解。
-4. **相机**：需要时再单独排期。
-
-每一步的完成标准写在对应小节；没有上机验证的，不要写成“已完成”。
+1. 完成 7.4 测试树的 CI 与实机验证，处理 ABL 根 compatible 限制。
+2. 按 `UPSTREAM.zh-CN.md` 推进板级草稿和通用补丁；发送/推送由用户执行。
+3. 依次迁移音频调音（stereo）、待机 DTB + 日志、视频硬编/硬解。
+4. 每一步上机验证后再更新 `STATUS.zh-CN.md`。
