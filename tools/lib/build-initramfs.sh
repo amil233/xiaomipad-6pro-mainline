@@ -241,7 +241,7 @@ for hw_revision in hw2.0 hw2.1; do
 	chmod 0644 "$staging/lib/firmware/ath11k/WCN6855/$hw_revision/board.bin"
 done
 # Self-install fallback: the pool's upstream WCN6855 zst set is optional; when
-# absent, derive it from the HSP2 tuple exactly like build-liuqin-firmware-prep.sh
+# absent, derive it from the HSP2 tuple
 # does (same payloads, bdencoder-packed board-2 for this board revision).
 wlan_zst_tmp=$staging/.wlan-zst
 mkdir -p "$wlan_zst_tmp"

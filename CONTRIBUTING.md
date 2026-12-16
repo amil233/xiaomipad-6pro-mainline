@@ -1,8 +1,7 @@
 # 参与贡献
 
-本仓库只维护 **Xiaomi Pad 6 Pro（liuqin，128G）的运行 Fedora 45**，工作分支是
-**`liuqin-installer-fedora`**。`main` 只保留 2026 年从参考项目 v0.6.0 分出来时的
-历史骨架，不再接受更新；Ubuntu + GNOME 线在 `liuqin-install`，不要混用。
+本仓库只维护 **Xiaomi Pad 6 Pro（liuqin，128G）运行 Fedora 45**，工作分支是
+**`liuqin-installer-fedora`**。
 
 ## 范围
 
@@ -13,8 +12,7 @@
   `liuqin-switch` 已移除；参考项目式的安装器（`installer.img` / `install.py` /
   `--layout dual`）已整体移除，不再实现设备端安装流程。上机只保留两条 fastboot：
   `boot.img → boot_a`、`rootfs.simg → userdata`（原厂单块数据分区）；rootfs
-  镜像由 `fedora-rootfs` 工作流或 `tools/build-liuqin-fedora-image.sh` 从整理好的
-  Fedora 根目录树生成。
+  镜像由 `fedora-rootfs` 工作流从整理好的 Fedora 根目录树生成。
 - ROM 输入只用 `V14.0.9.0.TMYCNXM`；不要引入 `OS2.0.6.0` 的数值或固件。
 - 文档只维护中文；英文版在 `main` 的历史骨架里，不再更新。
 
