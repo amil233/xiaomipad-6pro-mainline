@@ -1,6 +1,7 @@
 # 内核工作流（git + b4）
 
-状态：2026-12-09。面向 `linux/` 主线工作区（v7.4-rc6）和后续上游补丁。
+状态：2026-12-16。面向 `linux/` 主线工作区（`master` 已同步到
+`d74658b96e25`，v7.4-rc7 之后）和后续上游补丁。
 `b4` 已安装在 `~/.local/bin/b4`（0.16.0），但当前 shell 的 `PATH` 没包含
 `~/.local/bin`，所以直接敲 `b4` 会找不到命令。
 
@@ -226,9 +227,9 @@ b4 mbox -o out/b4survey <message-id>
   浏览器或 `b4`；
 - 搜不到不代表没人做，换关键词（作者常改标题措辞）再试。
 
-我们已经做过的调查和结论在
-[`UPSTREAM-KERNEL.zh-CN.md`](UPSTREAM-KERNEL.zh-CN.md)：每条补丁的上游
-状态、是否有使用者和跨平台影响。
+我们已经做过的调查和当前结论在 [`UPSTREAM.zh-CN.md`](UPSTREAM.zh-CN.md)，
+逐条补丁的上游审查归档在
+[`archive/UPSTREAM-KERNEL.zh-CN.md`](archive/UPSTREAM-KERNEL.zh-CN.md)。
 
 ## 6. 接收和评审别人的系列
 
@@ -273,21 +274,25 @@ b4 prep --cleanup b4/liuqin-ufs-850
 - 一个 series 一个主题；分支名用 `b4/<topic>`。
 - 不 push 到 `linux/` 的 `master`；`master` 只做 upstream 同步。
 - commit message：现象 → 根因 → 修法 → 验证；不要写设备名，除非是板级数据。
-- `Signed-off-by` 必须；`checkpatch --strict` 必须过。
+- `Signed-off-by` 必须由提交者本人 review 后签署；AI 不代签。
+- `checkpatch --strict` 必须过。
 - 不在本机编译内核；需要编译验证时用 CI 或上游 0-day，把结果写进 cover。
 - 上游已有等价提交时用 `git cherry-pick -x <sha>`，不要重写一份。
 - 冲突时按上游当前实现重写，不要把 7.3 的形状搬到 7.4。
 
 ## 10. 和 GitHub 的关系
 
-`b4` 不依赖 GitHub fork；内核上游主路径是邮件列表。GitHub 只用于：
+`b4` 不依赖 GitHub fork；内核上游主路径是邮件列表。当前 `linux/` 的
+`Github` remote 指向 `amil233/linux-liuqin`，fetch refspec 只跟当前测试分支
+`liuqin-7.4-test`；它只用于：
 
-- 保存一个可浏览的 `liuqin-upstream` 分支；
+- 保存/展示需要公开的测试分支；
 - 需要时跑 CI；
 - 给不熟悉邮件的人看 patch。
 
-因此旧 fork 是否删除、是否重新 fork，不影响 `b4` 工作流。旧 fork 的处理
-见 [`ROADMAP.zh-CN.md`](ROADMAP.zh-CN.md) 第 6 节。
+设备日常内核不放在这里；设备内核在 `kernel-ark/liuqin-fedora`。旧的
+`liuqin-dev`、`liuqin-sm8475-test`、`dsi-revert-fallback` 和历史草稿分支
+已归档到 `archive/2026-12-cleanup/`，不影响 `b4` 工作流。
 
 ## 11. 常见问题
 

@@ -3,6 +3,11 @@
 stage 1 的 initramfs 自带 BusyBox、USB 网卡和 **telnet**（不是 SSH）。
 它平时不会停在 shell：只有根文件系统校验失败时才会启动救援通道。
 
+USB 传文件（HTTP + BusyBox wget、nc、TFTP）的详细步骤在
+[`archive/USB-TRANSFER.zh-CN.md`](archive/USB-TRANSFER.zh-CN.md)；无 UDC /
+sync_state pending 的历史诊断在
+[`archive/USB-RESCUE-NO-UDC.zh-CN.md`](archive/USB-RESCUE-NO-UDC.zh-CN.md)。
+
 ## 触发条件
 
 `initramfs/init` 在持久根校验失败后会：

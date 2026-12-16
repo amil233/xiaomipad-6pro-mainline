@@ -44,7 +44,7 @@
 - 目录结构：`ucm2/conf.d/<CardDriver>/<CardLongName>.conf` +
   `ucm2/Qualcomm/<CardDriver>/<CardLongName>/HiFi.conf`。本机
   `CardDriver=sm8450`、`CardLongName=Xiaomi-Pad-6-Pro`，来源见
-  [UCM 入口文件](../device/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf#L5)。
+  [UCM 入口文件](../../device/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf#L5)。
 - 新硬件 PR 要带 `alsa-info.sh --no-upload` 的输出，validator 用它模拟这块卡；
   上游 README 明确写了这条。
 - 用 UCM validator（`alsa-tests/python/ucm-validator`）跑一遍；上游 CI 也会跑。
@@ -57,8 +57,8 @@
    `ucm2/conf.d/sc8280xp/Lenovo-ThinkPad-X13s.conf`）对齐 `Syntax`、缩进、
    `Comment` 和 `SectionDevice` 写法。本地是 `Syntax 4`，新文件按上游当前
    习惯决定是否升到 `Syntax 7`。
-2. 复制 [conf.d 文件](../device/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf#L1)
-   和 [HiFi.conf](../device/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf#L1)。
+2. 复制 [conf.d 文件](../../device/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf#L1)
+   和 [HiFi.conf](../../device/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf#L1)。
    拆成两个 commit：入口一个，HiFi 一个。
 3. 在设备上生成 `alsa-info`：
 
@@ -109,7 +109,7 @@
 | `hexagonrpc` PR #31 | 可写 overlay + `registry/sns_reg_version` | 部分覆盖 0001 |
 
 先做**验证者**：在 `fedora:45` 容器里按
-[`tools/build-liuqin-sensors-rpm.sh`](../tools/build-liuqin-sensors-rpm.sh#L139)
+[`tools/build-liuqin-sensors-rpm.sh`](../../tools/build-liuqin-sensors-rpm.sh#L139)
 的方式编 `iio-sensor-proxy`（`-Dssc-support=enabled`），跑 `meson test`，
 再上机跑 `monitor-sensor`，把结果贴到在途 MR。维护者更欢迎“我在这块板上
 验证了你的补丁”，而不是“我又发了一套竞争实现”。
@@ -212,7 +212,7 @@ Fedora 的 `iio-sensor-proxy` 自带 SSC 后，`liuqin-sensors` 只保留 ROM �
 
 ### 6.1 topology
 
-- 先开 issue，附上 [`liuqin-speakers.m4`](../device/audio-topology/liuqin-speakers.m4)
+- 先开 issue，附上 [`liuqin-speakers.m4`](../../device/audio-topology/liuqin-speakers.m4)
   和 card name；问维护者是否接受板级 topology、放在哪个目录；
 - 维护者可能要求 card name 稳定 / 有上游 DTS user；如果没有，先等 UCM 和
   DTS，不要硬发；
@@ -273,6 +273,6 @@ UCM2 合入 → card name 稳定 → topology issue/PR → firmware 邮件。不
 - [hexagonrpc](https://github.com/linux-msm/hexagonrpc)
 - [audioreach-topology](https://github.com/linux-msm/audioreach-topology)
 - [linux-firmware](https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git)
-- 传感器排查记录：[`archive/SENSOR-ISSUE.zh-CN.md`](archive/SENSOR-ISSUE.zh-CN.md)
+- 传感器排查记录：[`SENSOR-ISSUE.zh-CN.md`](SENSOR-ISSUE.zh-CN.md)
 - 内核侧计划：[`UPSTREAM.zh-CN.md`](UPSTREAM.zh-CN.md)、
   [`UPSTREAM-KERNEL.zh-CN.md`](UPSTREAM-KERNEL.zh-CN.md)

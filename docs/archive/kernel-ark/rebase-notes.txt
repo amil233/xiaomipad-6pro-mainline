@@ -1,0 +1,231 @@
+Liuqin branch rebase notes
+==========================
+
+This file is ours; Fedora's own rebase notes live in redhat/rebase-notes.txt
+and are left untouched.
+
+liuqin-fedora is an orphan snapshot of cki-project/kernel-ark's fedora-7.3
+branch.  It deliberately carries no kernel-ark history, so a "rebase" is not
+git rebase: take a new snapshot of the fedora-7.3 tree, re-apply the device
+changes below, and force-push the orphan branch.
+
+Base
+----
+
+  repository  https://gitlab.com/cki-project/kernel-ark.git
+  branch      fedora-7.3
+  tag         kernel-7.3.8-0
+  commit      b3d34039b37564d86b6dda7575c690592981ec87
+  marker      redhat/marker = v7.3.8
+
+The snapshot commit 3938189ca49e has exactly that tree:
+
+  git diff --stat b3d34039b375 3938189ca49e    # must be empty
+
+Upgrade history
+---------------
+
+  2026-12-07  kernel-7.3.6-0 -> kernel-7.3.8-0.  The device commits were
+  replayed with git rebase --onto and none conflicted.  Four commits were
+  dropped because their patches are already in 7.3.8:
+
+    ASoC: qcom: audioreach: use a 32-bit container for S24_LE PCM
+    ASoC: qcom: audioreach: only disconnect the route a mixer control owns
+    ASoC: qcom: q6dsp-lpass-clocks: set driver data before registering
+    ASoC: qcom: common: add the generic headset jack helpers
+
+  The branch is back on an orphan snapshot, with the replayed device commits
+  on top.
+
+Our changes on top
+------------------
+
+The driver work is tracked as the commit series in liuqin-migration.md; this
+file records what is on the branch and why, for rebases.  Today the branch
+carries the CI, the device tree, the boot configuration and the module trim;
+the drivers in that plan are applied on top, one logical commit each.
+
+1. CI and repository plumbing
+
+   .github/workflows/liuqin.yml   build the Fedora aarch64 kernel and upload
+                                  Image, modules and the dtb.  The modules
+                                  are installed with INSTALL_MOD_STRIP=1 and
+                                  the artifact's vmlinux is stripped of debug
+                                  information, as Fedora's release kernels
+                                  are; debuginfo would be a separate package.
+   .gitignore                     un-ignore .github (upstream ignores all .*)
+
+2. Device tree
+
+   arch/arm64/boot/dts/qcom/sm8475.dtsi               new, from the mainline
+                                                      liuqin tree
+   arch/arm64/boot/dts/qcom/sm8475-xiaomi-liuqin.dts  new, liuqin board
+   arch/arm64/boot/dts/qcom/sm8450.dtsi               device-only additions:
+       iris video-codec node
+       mdss clock-names
+       UART20 CTS/RTS pin states
+       RPMH LOW_SVS_L2 level (renumbers the following oppN nodes)
+   arch/arm64/boot/dts/qcom/Makefile                  build the liuqin dtb
+
+   Provenance: linux-sm8450-liuqin, branch liuqin-7.3-fedora.
+   Upstream v7.3 -> v7.3.8 did not change sm8450.dtsi, so the sm8450 delta
+   is device-only.  If a future Fedora base gains the same hunks, drop ours.
+
+3. Boot configuration (kernel-ark custom overrides)
+
+   redhat/configs/custom-overrides/generic/arm/aarch64/
+
+     SCSI_UFSHCD, SCSI_UFSHCD_PLATFORM, SCSI_UFS_QCOM   =y
+     PHY_QCOM_QMP, PHY_QCOM_QMP_UFS                     =y
+     SM_GCC_8450                                        =y
+     INTERCONNECT_QCOM_SM8450                           =y
+     PINCTRL_SM8450                                     =y
+     RPMB                                               not set
+     SND_SOC_CS35L41_I2C                                =m
+       the four speaker amplifiers on I2C; Fedora leaves it off
+     ZRAM                                               =m
+       Fedora's root uses zram-generator for swap
+     README.liuqin                                      why
+
+   Reason: Fedora builds the SM8450 storage path as modules, but the stage-1
+   initramfs that mounts the persistent root has no module tree.  UFS has to
+   be built in.
+
+   RPMB must be off: SCSI_UFSHCD depends on "RPMB || !RPMB", and RPMB=m caps
+   the UFS core at m.  The CI assertion in .github/workflows/liuqin.yml caught
+   this on the first attempt.
+
+   Everything else stays at Fedora's setting: display, Wi-Fi, Bluetooth,
+   audio, touch, sensors and GPU remain modules loaded from the root.
+
+4. Device module trim
+
+   redhat/configs/custom-overrides/generic/arm/aarch64/CONFIG_*  one file per
+                                                                 trimmed symbol
+   redhat/configs/liuqin-trim.manifest   files owned by the trim
+   redhat/configs/liuqin-trim.py         the generator
+
+   Rule: a driver module that the known-good mainline liuqin kernel does not
+   enable is not needed on this device.  The Fedora base has about 5300
+   modules; after the trim it has about 1330, which is what the old device
+   kernel looked like.  Fedora's built-in (=y) drivers are not touched, and a
+   keep list covers virtual/storage/networking drivers and zram swap that a
+   Fedora user space uses, plus Qualcomm/SM8450 blocks (including new names
+   that did not exist when the reference config was made).
+
+   A second rule drops modules for hardware that cannot exist on liuqin:
+   other SoCs' platform/clock/PHY/pinctrl trees, wired Ethernet, MMC/SD,
+   SATA/NVMe/MTD, other wireless/display/audio vendors, and the non-Qualcomm
+   drivers in single-file subsystems (regulators, RTC, watchdog, NVMEM, MFD,
+   remoteproc, SPI, I2C, TEE, HWRNG, DMA, LEDs, IIO, HID, codecs, panels,
+   typec, mailbox).  These are ABSENT_PATHS / ABSENT_SUBSYSTEMS in the
+   script and are trimmed even when the reference enabled them.
+
+   The trim is not a fragment merged by hand: each entry is a normal file in
+   the last config layer, so build_configs.sh applies it together with the
+   boot options.  The workflow only runs build_configs.sh and olddefconfig.
+
+   Regenerate after a base change:
+
+     # produce the current Fedora aarch64 config
+     cd redhat/configs
+     ARCH_MACH=aarch64 RHJOBS=4 ENABLE_WERROR= ./build_configs.sh kernel fedora
+     cd ../..
+
+     python3 redhat/configs/liuqin-trim.py \
+       --fedora-config redhat/configs/kernel-aarch64-fedora.config \
+       --reference /path/to/known-good-liuqin/.config \
+       --layer-dir redhat/configs/custom-overrides/generic/arm/aarch64 \
+       --manifest redhat/configs/liuqin-trim.manifest
+
+     rm -f redhat/configs/kernel-*.config
+
+   The generator removes files it wrote before and no longer wants, but never
+   touches a CONFIG_* file it does not own (the boot options, driver commits).
+
+
+Deliberately not carried
+------------------------
+
+The mainline/Ubuntu firstboot fragment and the old boot arguments are not
+copied.  They assumed a RAM-only root with no module tree, and included
+Ubuntu/GNOME-only options (overlayfs, squashfs, snap, AppArmor).  The Fedora
+line mounts a persistent root and loads modules from it.
+
+Three of the old arguments do work here and are kept on the integration side:
+earlycon=simplefb is served by CONFIG_SERIAL_EARLYCON_SIMPLEFB,
+qcom_q6v5_pas.slpi_auto_boot is the module parameter the sensor stack uses
+(dropping it makes the SLPI auto-boot before userspace is ready), and
+console=drm_log names the DRM log console from CONFIG_DRM_CLIENT_LOG -- though
+it only registers while DRM_CLIENT_DEFAULT is "log", and Fedora's default is
+"fbdev".  The simplefb initcall blacklist is inert here: FB_SIMPLE is off and
+simpledrm owns the bootloader framebuffer.
+
+What the stage-1 initramfs does still need from the kernel is the USB stack
+built in (libcomposite/configfs/NCM, dwc3 + its Qualcomm glue, the Femto v2
+HS PHY, the I2C eUSB2 repeater and the QMP combo PHY) plus a console font it
+can read: the earlycon asks for TER16x32 by name and falls back to 8x16,
+which is only about 1.3 mm tall at 309 ppi.
+
+Known gaps
+----------
+
+  - Audio topology: the board .m4 lives in the integration repo
+    (device/audio-topology/liuqin-speakers.m4) and is built with
+    linux-msm/audioreach-topology.  The integration side now packages the
+    result into liuqin-device at /usr/lib/firmware/qcom/sm8450/, so it sits on
+    the persistent root; submitting the board file upstream is the long-term
+    fix.
+
+  - The legacy TDM sink (0x0700100e) is what the SM8450 ADSP firmware in this
+    device implements.  If a firmware update moves it to the newer Audio-IF
+    module (0x0700117c), the liuqin TDM patch can go away and the topology's
+    MID rewrite with it.
+
+  - CS35L41 calibration only loads for the "Xiaomi-Pad-6-Pro" card with DSP
+    fw id 9; other cards keep the hardware defaults.
+
+  - The panel driver is folded onto the upstream NT36532 driver and carries
+    this device's Tianma and CSOT descriptions locally.  Those should be sent
+    upstream once the panel selection is settled; the module parameter is not
+    something upstream would take.
+
+Rebase checklist
+----------------
+
+ 1. git fetch origin fedora-7.3; note the new tag (kernel-<version>-0) and
+    commit, and check redhat/marker.
+ 2. Replay the device commits onto the new base (3-way merge; a commit whose
+    patch is already upstream is dropped automatically):
+
+      git rebase --onto fedora-7.3 <current snapshot> liuqin-fedora
+
+ 3. Put the result back on an orphan snapshot, keeping no kernel-ark history:
+
+      git branch tmp/rebased
+      git checkout --orphan tmp/root fedora-7.3
+      git commit -m snapshot
+      git checkout liuqin-fedora
+      git rebase --onto tmp/root fedora-7.3 liuqin-fedora
+
+    Then delete tmp/rebased and tmp/root.  Confirm the root commit has the
+    fedora-7.3 tree and that merge-base fedora-7.3 liuqin-fedora is empty.
+ 4. Rebuild the config and confirm SCSI_UFSHCD stays =y:
+
+      cd redhat/configs
+      ARCH_MACH=aarch64 RHJOBS=4 ENABLE_WERROR= ./build_configs.sh kernel fedora
+      grep -E '^CONFIG_SCSI_UFSHCD=|^CONFIG_RPMB=' kernel-aarch64-fedora.config
+
+    If Fedora changes RPMB or the UFS stack, adjust the override.  Also
+    regenerate the trim layer files (see item 4 above) and check that the
+    module count is still around 1330 rather than the full Fedora set.
+ 5. Compare the delta with the file list above:
+
+      git diff --stat <new base> HEAD
+
+    Note: the 2026-12-07 replay did not run build_configs.sh or regenerate
+    the trim (this workspace does not build kernels); the kernel-ark workflow
+    does that on push.  All trim entries still exist in the 7.3.8 config
+    tree, so the layer is not stale.
+
+ 6. Update this file: base commit/tag and any new device changes.

@@ -27,6 +27,43 @@
 |---|---|
 | `SENSOR-ISSUE.zh-CN.md` | 传感器链排查过程；11-28 已解决，结论已并入 `STATUS.zh-CN.md` |
 
+## 2026-12-16 精简时归档
+
+顶层只保留 STATUS、ROADMAP、BUILD、INSTALL、RESCUE、KERNEL-WORKFLOW、
+UPSTREAM 七份核心文档；以下专项/带日期文档移到这里，不再维护：
+
+| 文件 | 原来是什么 |
+|---|---|
+| `7.4-FULL-PORT.zh-CN.md` | 7.3→7.4 全量 forward-port 清单、测试树流程和例外 |
+| `BOARD-SERIES.zh-CN.md` | liuqin 天马/CSOT 变体、面板/触摸固件与 DTS 拆分 |
+| `SM8475-PREREQ.zh-CN.md` | SM8475 SoC 前置审计（复用/在途/要写） |
+| `LIUQIN-UPSTREAM-PLAN.zh-CN.md` | liuqin 上游化分阶段提交计划 |
+| `UPSTREAM.zh-CN.md` | 2026-12-07 旧版面板/传感器/音频详细计划；当前入口是 `../UPSTREAM.zh-CN.md` |
+| `UPSTREAM-KERNEL.zh-CN.md` | 逐条补丁的上游评估与判断依据 |
+| `UPSTREAM-USERSPACE.zh-CN.md` | UCM / 传感器用户态 / 拓扑 / 固件的上游方案 |
+| `UPSTREAM-COLLAB.zh-CN.md` | 其他人的在途工作与复用决策 |
+| `FULL-PORT-AUDIT.zh-CN.md` | 全量 7.4 port 的上游回归审计 |
+| `CHANGE-REVIEW.zh-CN.md` | 7.4 测试树逐文件改动审查 |
+| `CI-FAILURE-2026-12-12.zh-CN.md` | 7.4 test CI 失败原因与修复记录 |
+| `DISPLAY-BONDED-PLL.zh-CN.md` | bonded dual-DSI 黑屏与 `PLL_SYSTEM_MUXES` 写入时机分析 |
+| `ABL-DTB-IDENTITY.zh-CN.md` | ABL 根 compatible / `qcom,cape` 表项限制和装配实验 |
+| `INITRAMFS-REVIEW.zh-CN.md` | initramfs 逐段审查与修复记录 |
+| `MISSING-SUPPORT.zh-CN.md` | 7.4 测试树尚未加入的驱动/功能清单 |
+| `KERNEL-UPDATE.zh-CN.md` | 实机只更新内核和 RPM 的旧说明（已并入 `../INSTALL.zh-CN.md`） |
+| `USB-RESCUE-NO-UDC.zh-CN.md` | stage-1 no UDC / sync_state pending 诊断 |
+| `USB-TRANSFER.zh-CN.md` | stage-1 救援 shell 的 USB 文件传输方法（`../RESCUE.zh-CN.md` 引用） |
+| `AI-SKILLS-NOTES.zh-CN.md` | 已移除的 Sasha Levin kernel agent skills 笔记；有效规则已并入 `AGENTS.md` |
+
+### kernel-ark 本地说明（2026-12-16 从内核仓迁出）
+
+这两份原在 `kernel-ark/` 根目录，属于本地维护笔记而非上游代码；已从
+kernel-ark 提交历史中移除，原内容保存在这里：
+
+| 文件 | 内容 |
+|---|---|
+| [`kernel-ark/liuqin-migration.md`](kernel-ark/liuqin-migration.md) | Driver migration to kernel-ark `fedora-7.3`：Series A–F 设备提交清单和验收 |
+| [`kernel-ark/rebase-notes.txt`](kernel-ark/rebase-notes.txt) | `liuqin-fedora` orphan 快照的基座、升级历史和重放步骤 |
+
 ## 参考项目旧文档（`reference-v0.6.0/`）
 
 这一组是 2026 年从 `liuqin-6.17test`（yzddmr6）v0.6.0 分出来时保留的旧文档：

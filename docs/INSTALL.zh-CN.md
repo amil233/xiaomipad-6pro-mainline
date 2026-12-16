@@ -169,7 +169,6 @@ ls /sys/class/net/usb0         # stage-1 的 NCM gadget
 |---|---|
 | 新内核起不来 | 刷回旧的 boot.img（模块版本要一起回，装旧的 RPM） |
 | 新用户态有问题 | 旧的 `boot.img` + `rootfs.simg` 一起刷回 |
-| 回 Ubuntu 线 | 刷 `liuqin-install` 线的产物 |
 | 回原厂 | V14 线刷包 `flash_all.sh` |
 
 刷机主机上保留上一套 `boot.img` 和 `rootfs.simg`，回滚就靠它们。
@@ -178,6 +177,8 @@ ls /sys/class/net/usb0         # stage-1 的 NCM gadget
 
 - 停在 initramfs：USB 网络救援 `telnet 192.168.7.2 2323`，见
   [`RESCUE.zh-CN.md`](RESCUE.zh-CN.md)；
+- 需要从 stage-1 救援 shell 传文件：见
+  [`archive/USB-TRANSFER.zh-CN.md`](archive/USB-TRANSFER.zh-CN.md)；
 - 空间没长满：`sudo resize2fs /dev/disk/by-partlabel/userdata`；
 - 准入被拒：救援 shell 里会有 `persistent root rejected: <原因>` 一行，最常见的
   是 `kernel release mismatch`（boot.img 和 rootfs 不是同一次构建）。

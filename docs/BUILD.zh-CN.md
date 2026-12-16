@@ -3,6 +3,9 @@
 内核在内核仓的 GitHub Actions 上编译；整机镜像在集成仓的 `fedora-rootfs` 工作流
 上装配。开发机不跑整机装配。
 
+设备内核只来自 `kernel-ark/liuqin-fedora`；`linux/` 只做上游跟踪和补丁草稿，
+不参与本构建。
+
 ## 1. 产物清单
 
 产物按用途分成三个 artifact。可刷的两个各自是一个 7z，用 `archive: false`
