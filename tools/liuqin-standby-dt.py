@@ -4,7 +4,9 @@
 The boot DTB is assembled by tools/lib/build-bootimg.sh from the kernel board
 DTB and the ABL overlay; the overlay sink is added by the symbol injector.
 The standby fixes are applied here, after assembly, so they also cover nodes
-that only exist in the final tree and do not need a kernel rebuild.
+that only exist in the final tree and do not need a kernel rebuild.  Nodes
+that the current mainline device tree does not carry (the two bandwidth
+monitors, for example) are skipped instead of failing the build.
 
 The exact operation order reproduces the DTB that ran on the tablet for the
 measured standby samples (sha256 e1812d8c...):
@@ -43,6 +45,11 @@ def run(args):
     return subprocess.run(args, check=True, capture_output=True).stdout
 
 
+def node_exists(dtb, node):
+    return subprocess.run(['fdtget', '-p', dtb, node],
+                          capture_output=True).returncode == 0
+
+
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -66,7 +73,8 @@ def node_block(text, name):
 def apply(dtb):
     run(['fdtput', '-t', 'i', dtb, SINK, '#clock-cells', '1'])
     for node in (CRYPTO,) + PMUS:
-        run(['fdtput', '-t', 's', dtb, node, 'status', 'disabled'])
+        if node_exists(dtb, node):
+            run(['fdtput', '-t', 's', dtb, node, 'status', 'disabled'])
     if b'interconnects' in run(['fdtget', '-p', dtb, CAMCC]).splitlines():
         run(['fdtput', '-d', dtb, CAMCC, 'interconnects'])
 
@@ -94,6 +102,8 @@ def verify(dtb):
     if b'interconnects' in run(['fdtget', '-p', dtb, CAMCC]).splitlines():
         problems.append('camcc still has interconnects')
     for node in (CRYPTO,) + PMUS:
+        if not node_exists(dtb, node):
+            continue
         if run(['fdtget', '-t', 's', dtb, node, 'status']).strip() != b'disabled':
             problems.append(f'{node} is not disabled')
     for name in RAILS:
