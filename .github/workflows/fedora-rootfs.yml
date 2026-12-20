@@ -95,10 +95,18 @@ jobs:
           selection=$(gh run list -R "$repo" --workflow "$workflow" \
             --branch "$branch" --status success --limit 10 \
             --json databaseId,headSha,event \
-            --jq '[.[] | select(.event != "pull_request")][0] // empty | "\(.databaseId) \(.headSha)"')
-          run_id=${selection%% *}; head_sha=${selection#* }
-          [ -n "$selection" ] && [ -n "$run_id" ] && [ -n "$head_sha" ] ||
-            { echo "no successful kernel run on $branch" >&2; exit 1; }
+            --jq '.[] | select(.event != "pull_request") | "\(.databaseId) \(.headSha)"')
+          run_id=; head_sha=
+          while read -r rid rsha; do
+            [ -n "${rid:-}" ] || continue
+            if gh api "repos/$repo/actions/runs/$rid/artifacts" \
+                 --jq '.artifacts[].name' 2>/dev/null |
+               grep -qxF "liuqin-kernel-$rsha"; then
+              run_id=$rid; head_sha=$rsha; break
+            fi
+          done <<< "$selection"
+          [ -n "$run_id" ] && [ -n "$head_sha" ] ||
+            { echo "no successful kernel run with the liuqin-kernel artifact on $branch" >&2; exit 1; }
           mkdir -p "project/ci/liuqin-kernel-$head_sha"
           gh run download "$run_id" -R "$repo" -n "liuqin-kernel-$head_sha" \
             -D "project/ci/liuqin-kernel-$head_sha"
