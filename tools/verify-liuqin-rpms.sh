@@ -51,7 +51,13 @@ require() {
 require /etc/udev/rules.d/80-liuqin-fastrpc.rules
 require /usr/lib/firmware/updates/ath11k/WCN6855/hw2.0/board-2.bin
 require /usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf
+require /usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf
+require /usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi-Quad.conf
+require /usr/share/pipewire/client.conf.d/50-quad-upmix.conf
+require /usr/share/pipewire/pipewire-pulse.conf.d/50-quad-upmix.conf
 require /usr/local/sbin/liuqin-rescue
+require /usr/local/sbin/liuqin-suspend-log
+require /usr/lib/systemd/system-sleep/50-liuqin-suspend-log
 require /usr/local/bin/busybox
 
 # 传感器包：daemon、ssccli、gate、桥接文件

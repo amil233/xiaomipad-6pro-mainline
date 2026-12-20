@@ -74,14 +74,26 @@ jobs:
             echo "PAT_GET_KERNEL is empty: add it as a repository secret" >&2
             exit 1
           fi
-          repo="${{ github.repository_owner }}/kernel-ark-fedora"
-          branch=$(python3 -c "import json;print(json.load(open('project/kernel/source.json'))['branch'])")
-          run_id=$(gh run list -R "$repo" --workflow liuqin.yml \
-            --branch "$branch" --status success --limit 1 \
-            --json databaseId --jq '.[0].databaseId')
-          [ -n "$run_id" ] || { echo "no successful kernel run on $branch" >&2; exit 1; }
+          source=project/kernel/source.json
+          repo_url=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['repo'])" "$source")
+          branch=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['branch'])" "$source")
+          workflow=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['workflow'])" "$source")
+          repo=${repo_url#https://github.com/}; repo=${repo%.git}
+          selection=$(gh run list -R "$repo" --workflow "$workflow" \
+            --branch "$branch" --status success --limit 10 \
+            --json databaseId,headSha,event \
+            --jq '[.[] | select(.event != "pull_request")][0] // empty | "\(.databaseId) \(.headSha)"')
+          run_id=${selection%% *}; head_sha=${selection#* }
+          [ -n "$selection" ] && [ -n "$run_id" ] && [ -n "$head_sha" ] ||
+            { echo "no successful kernel run on $branch" >&2; exit 1; }
           mkdir -p project/ci
-          gh run download "$run_id" -R "$repo" -D project/ci
+          gh run download "$run_id" -R "$repo" -n "liuqin-kernel-$head_sha" -D project/ci
+          kernel_dir="project/ci/liuqin-kernel-$head_sha"
+          test -f "$kernel_dir/kernel/build-info.json"
+          test -f "$kernel_dir/kernel/arch/arm64/boot/Image"
+          test -f "$kernel_dir/kernel-modules/kernel.release"
+          test -n "$(ls "$kernel_dir"/kernel-rpm/kernel-liuqin-*.aarch64.rpm 2>/dev/null || true)" || {
+            echo "the kernel artifact has no kernel-liuqin RPM" >&2; exit 1; }
           ls project/ci
 
       - name: Build the audio topology
@@ -90,15 +102,18 @@ jobs:
           AUDIOREACH_TOPOLOGY_DIR="$PWD/project/device/audio-topology/upstream" \
             sh project/tools/build-liuqin-audio-topology.sh
 
-      # The runner is Ubuntu: no rpmbuild, no dnf, no Fedora userland.  A
-      # fedora:45 container gives the native aarch64 RPM tooling; the wrapper
-      # pins the image platform and refuses to run if the container comes up
-      # as anything but the runner's own architecture.
-      - name: Build and install the kernel RPM
+      # 内核和内核包都来自 linux-liuqin 的 liuqin-7.4-test CI。这里只把
+      # 随内核产物一起构建的 kernel-liuqin RPM 装进树，不再自己打内核包。
+      - name: Install the kernel RPM from the linux branch artifact
         run: |
+          set -euo pipefail
+          kernel_dir=$(ls -d project/ci/liuqin-kernel-* | head -1)
+          rpm=$(ls "$kernel_dir"/kernel-rpm/kernel-liuqin-*.aarch64.rpm | head -1)
+          [ -f "$rpm" ] || { echo "the kernel artifact has no kernel-liuqin RPM" >&2; exit 1; }
+          mkdir -p project/out/fedora-rpm
+          install -m 0644 "$rpm" project/out/fedora-rpm/
           sh project/tools/fedora-container.sh \
-            'sh tools/build-liuqin-kernel-rpm.sh build &&
-             sh tools/build-liuqin-kernel-rpm.sh install &&
+            'sh tools/build-liuqin-kernel-rpm.sh install &&
              sh tools/build-liuqin-kernel-rpm.sh check'
 
       # 容器里是 root，project/out 会被它建成 root 拥有的目录。后面装
@@ -179,6 +194,7 @@ jobs:
         run: |
           set -euo pipefail
           kernel_dir=$(ls -d project/ci/liuqin-kernel-* | head -1)
+          cp "$kernel_dir/kernel/build-info.json" project/out/kernel-build-info.json
           sudo env \
             KERNEL_OUT="$PWD/$kernel_dir/kernel" \
             OUT_DIR="$PWD/project/out/boot" \
@@ -234,6 +250,12 @@ jobs:
           sudo sh project/tools/build-liuqin-fedora-base.sh manifest
           sudo sh project/tools/build-liuqin-fedora-base.sh report >"$report"
           sudo sh project/tools/build-liuqin-fedora-rootfs.sh report >>"$report"
+          python3 - "$PWD/project/out/kernel-build-info.json" <<'PY' >>"$report"
+          import json, sys
+          info = json.load(open(sys.argv[1]))
+          print("kernel commit:   " + info["commit"])
+          print("kernel release:  " + info["kernel_release"])
+          PY
           cat "$report"
           gzip -6 -c \
             project/tools/local/fedora-kde-mobile-45-arm64/rootfs.manifest \
@@ -280,4 +302,5 @@ jobs:
             project/out/native-root.hashes.gz
             project/out/boot/liuqin-firstboot.cpio.gz
             project/out/boot/native-boot.identity
+            project/out/kernel-build-info.json
           retention-days: 7

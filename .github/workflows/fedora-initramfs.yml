@@ -1,5 +1,6 @@
 name: Fedora initramfs
-# Rebuild the stage-1 initramfs alone against the latest kernel-ark build.
+# Rebuild the stage-1 initramfs alone against the latest linux-liuqin
+# liuqin-7.4-test build.
 #
 # The full Fedora rootfs workflow also builds one, but that job assembles the
 # whole root and takes much longer.  This one is for checking initramfs/init,
@@ -49,14 +50,21 @@ jobs:
             echo "PAT_GET_KERNEL is empty: add it as a repository secret" >&2
             exit 1
           fi
-          repo="${{ github.repository_owner }}/kernel-ark-fedora"
-          branch=$(python3 -c "import json;print(json.load(open('project/kernel/source.json'))['branch'])")
-          run_id=$(gh run list -R "$repo" --workflow liuqin.yml \
-            --branch "$branch" --status success --limit 1 \
-            --json databaseId --jq '.[0].databaseId')
-          [ -n "$run_id" ] || { echo "no successful kernel run on $branch" >&2; exit 1; }
+          source=project/kernel/source.json
+          repo_url=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['repo'])" "$source")
+          branch=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['branch'])" "$source")
+          workflow=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['workflow'])" "$source")
+          repo=${repo_url#https://github.com/}; repo=${repo%.git}
+          selection=$(gh run list -R "$repo" --workflow "$workflow" \
+            --branch "$branch" --status success --limit 10 \
+            --json databaseId,headSha,event \
+            --jq '[.[] | select(.event != "pull_request")][0] // empty | "\(.databaseId) \(.headSha)"')
+          run_id=${selection%% *}; head_sha=${selection#* }
+          [ -n "$selection" ] && [ -n "$run_id" ] && [ -n "$head_sha" ] ||
+            { echo "no successful kernel run on $branch" >&2; exit 1; }
           mkdir -p project/ci
-          gh run download "$run_id" -R "$repo" -D project/ci
+          gh run download "$run_id" -R "$repo" -n "liuqin-kernel-$head_sha" -D project/ci
+          test -f "project/ci/liuqin-kernel-$head_sha/kernel-modules/kernel.release"
           ls project/ci
       - name: Build the initramfs
         run: |

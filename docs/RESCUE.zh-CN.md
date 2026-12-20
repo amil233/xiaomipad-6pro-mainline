@@ -74,7 +74,7 @@ fastboot reboot
 
 通道要求内核内建 USB gadget 栈：`dwc3`、`dwc3-qcom`、`libcomposite`、
 `usb_f_ncm`、`usb_1_hsphy`、`usb_1_qmpphy`、eUSB2 repeater 均为 `=y`。
-kernel-ark 的 `liuqin-fedora` 已在设备配置中内建这一组。`liuqin-usb-rescue`
+kernel-ark 的 `liuqin-fedora` 和 linux 的 `liuqin-7.4-test` 都已在设备配置中内建这一组。`liuqin-usb-rescue`
 会在 `usb0` 缺失时尝试切换角色并重建 gadget，失败则报 `usb0 is missing`；
 单元会在启动前 `modprobe` 这组模块，旧内核上也能工作。
 

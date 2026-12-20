@@ -144,6 +144,10 @@ if [ "${ABL_OVERLAY_SINK:-1}" = 1 ]; then
 	mv -f "$boot_dtb.symbols" "$boot_dtb"
 fi
 
+# Apply the validated standby fixes to the final DTB: the ABL overlay sink,
+# crypto/PMU disable, camcc interconnects and the panel rails' always-on.
+python3 "$project_root/tools/liuqin-standby-dt.py" "$boot_dtb" --quiet
+
 "$dtc" -I dtb -O dts -o "$boot_dts" "$boot_dtb" 2>/dev/null
 
 # The board-selection metadata is load-bearing either way: losing it silently

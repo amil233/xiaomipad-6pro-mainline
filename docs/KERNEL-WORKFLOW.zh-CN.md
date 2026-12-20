@@ -95,7 +95,7 @@ b4 prep --cleanup b4/liuqin-<topic>   # 确认合入后归档分支
 - `checkpatch --strict` 必须通过；不在本机编译内核，编译验证交给 CI 或上游
   0-day，结果写入 cover。
 - 上游已有等价提交时用 `git cherry-pick -x <sha>`；冲突按上游当前实现重写。
-- 不在 `linux/` 放设备内核提交；设备内核在 `kernel-ark/liuqin-fedora`。
+- 设备日常内核在 `linux/liuqin-7.4-test`，有序补丁覆盖主线；kernel-ark 只作参考和回退。
 - 上游只有 `torvalds/linux`；`Github` remote 只用于保存/展示测试分支和 CI。
 
 ## 6. 常见问题

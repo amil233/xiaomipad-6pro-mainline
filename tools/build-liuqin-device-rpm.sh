@@ -4,7 +4,7 @@
 # 设备侧的文件型载荷：固件、WLAN board 数据、ALSA UCM2 配置。打成一个
 # `liuqin-device` RPM 装进 Fedora 的根。
 #
-# 只放文件，不装服务：桌面定制不在这里，Plasma Mobile 自带移动形态的亮度、
+# 只放文件，不装服务：桌面定制不在这里，KDE Plasma Desktop 自带亮度、
 # 电源菜单和虚拟键盘。需要跑起来的设备逻辑（MAC、蓝牙地址、传感器栈）在
 # `liuqin-sensors` / `device/fedora-overlay` 里。
 #
@@ -125,12 +125,25 @@ build_rpm() {
 	cp "$overlay/etc/systemd/user/grub-boot-success.service.d/10-liuqin.conf" \
 		"$stage/etc/systemd/user/grub-boot-success.service.d/"
 	cp "$overlay/etc/udev/rules.d/80-liuqin-fastrpc.rules" "$stage/etc/udev/rules.d/"
+	mkdir -p "$stage/usr/lib/systemd/system-sleep"
+	cp "$overlay/usr/local/sbin/liuqin-suspend-log" "$stage/usr/local/sbin/"
+	cp "$overlay/usr/lib/systemd/system-sleep/50-liuqin-suspend-log" \
+		"$stage/usr/lib/systemd/system-sleep/"
+	mkdir -p "$stage/usr/share/pipewire/client.conf.d" \
+		"$stage/usr/share/pipewire/pipewire-pulse.conf.d"
+	cp "$overlay/usr/share/pipewire/client.conf.d/50-quad-upmix.conf" \
+		"$stage/usr/share/pipewire/client.conf.d/"
+	cp "$overlay/usr/share/pipewire/pipewire-pulse.conf.d/50-quad-upmix.conf" \
+		"$stage/usr/share/pipewire/pipewire-pulse.conf.d/"
 	chmod 0755 "$stage/usr/local/bin/liuqin-shell" "$stage/usr/local/bin/busybox" \
-		"$stage/usr/local/sbin/liuqin-rescue" "$stage/usr/local/sbin/liuqin-usb-rescue"
+		"$stage/usr/local/sbin/liuqin-rescue" "$stage/usr/local/sbin/liuqin-usb-rescue" \
+		"$stage/usr/local/sbin/liuqin-suspend-log"
 
 	say 'staging UCM2'
 	cp "$ucm/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf" "$stage/usr/share/alsa/ucm2/conf.d/sm8450/"
 	cp "$ucm/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf" \
+		"$stage/usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/"
+	cp "$ucm/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi-Quad.conf" \
 		"$stage/usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/"
 
 	spec=$out_dir/$pkg_name.spec
@@ -161,11 +174,15 @@ cp -a $stage/. %{buildroot}/
 /usr/local/sbin/liuqin-provision
 /usr/local/sbin/liuqin-rescue
 /usr/local/sbin/liuqin-usb-rescue
+/usr/local/sbin/liuqin-suspend-log
+/usr/lib/systemd/system-sleep/50-liuqin-suspend-log
 /etc/systemd/system/liuqin-usb-rescue.service
 /etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service
 /etc/systemd/system/rmtfs.service.d/10-liuqin.conf
 /etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf
 /etc/systemd/user/grub-boot-success.service.d/10-liuqin.conf
+/usr/share/pipewire/client.conf.d/50-quad-upmix.conf
+/usr/share/pipewire/pipewire-pulse.conf.d/50-quad-upmix.conf
 EOF
 
 	say "building $pkg_name-$version-1.aarch64.rpm"
@@ -188,7 +205,7 @@ tree_firmware_present() { # 树内绝对路径（不带压缩后缀）
 
 ensure_cirrus_dsp_firmware() {
 	# 四个喇叭的 DSP 固件属于 Fedora 的 linux-firmware，但按厂商拆成了
-	# cirrus-audio-firmware 子包；KDE Mobile 的包集不保证装上它。缺了它
+	# cirrus-audio-firmware 子包；KDE Edition 的包集不保证装上它。缺了它
 	# cs35l41 不会 probe，音频这条链在刷机后才断。
 	cirrus_missing=
 	for firmware_name in cs35l41-dsp1-spk-prot.wmfw cs35l41-dsp1-spk-prot.bin; do

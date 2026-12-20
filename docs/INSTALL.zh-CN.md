@@ -1,6 +1,6 @@
 # 刷机与更新
 
-适用：Xiaomi Pad 6 Pro（liuqin，128G），Fedora 45 KDE Plasma Mobile，从
+适用：Xiaomi Pad 6 Pro（liuqin，128G），Fedora 45 KDE Plasma Desktop Edition，从
 `boot_a` 启动，没有 Android。分区保持原厂：`boot_a` 装内核，`userdata` 是
 唯一数据分区（卷标 `LIUQIN_ROOT` 的 ext4，根在 `native-root/` 下），没有
 单独的 `/boot` 分区。产物说明见 [`BUILD.zh-CN.md`](BUILD.zh-CN.md)。

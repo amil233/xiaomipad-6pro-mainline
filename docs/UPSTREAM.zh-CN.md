@@ -1,13 +1,13 @@
 # 上游化状态与计划
 
-状态：2026-12-16。上游基线为 `torvalds/linux` `master`（`d74658b96e25`，
-2026-12-15）；设备日常内核为 kernel-ark `liuqin-fedora`（7.3.8 + Fedora
-补丁 + 设备提交）。设备内核与上游树分开维护。
+状态：2026-12-20。上游基线为 `torvalds/linux` `master`（`1e61db4`，
+2026-12-19，v7.4-rc7 之后）；设备日常内核为 `linux/liuqin-7.4-test`
+（主线 + 有序设备补丁，待一次整机刷机验证）。kernel-ark 只作回退/参考。
 
 ## 规则
 
-- 设备内核改动只在 `kernel-ark/liuqin-fedora`；上游补丁只在 `linux/`；
-  `xiaomipad-6pro-mainline` 只做整机装配。
+- 设备内核改动只在 `linux/liuqin-7.4-test`（有序覆盖主线）；整机改
+  `xiaomipad-6pro-mainline`；kernel-ark 只作参考和回退。
 - 上游只有 `torvalds/linux`。
 - 本地完成 commit、patch、cover letter；push、发信、issue/PR 由用户执行。
 - AI 不代签 `Signed-off-by`；提交者 review 后自行签名，cover letter 如实
@@ -17,10 +17,10 @@
 
 | 分支 | 用途和状态 |
 |---|---|
-| `linux/master` | 跟随 `origin/master`（torvalds/linux），当前 `d74658b96e25` |
+| `linux/master` | 跟随 `origin/master`（torvalds/linux），当前 `1e61db4` |
 | `linux/liuqin-sm8475` | 板级草稿：`dt-bindings` + `sm8475.dtsi` + `liuqin (basic)` 共 3 个 commit；待编译和上机验证 |
-| `linux/liuqin-7.4-test` | 7.4 全量 forward-port 测试树（含设备代码和测试 CI），用于验证，不进入日常设备镜像 |
-| `kernel-ark/liuqin-fedora` | 设备在用内核；基座 `fedora-7.3` / `kernel-7.3.8-0` |
+| `linux/liuqin-7.4-test` | 设备日常内核：主线 RC + 有序设备补丁，CI 出内核 artifact 和 boot.7z，集成仓直接消费 |
+| `kernel-ark/liuqin-fedora` | 回退内核与参考；基座 `fedora-7.3` / `kernel-7.3.8-0` |
 
 ## 板级与设备树
 
@@ -37,15 +37,18 @@
 - 板级布局：绑定 `xiaomi,liuqin-tianma-nt36532` 等 per-panel compatible，
   DTS 命名沿用 elish/beryllium 先例；触摸变体通过 `firmware-name` 区分。
 
-## 7.4 测试树
+## 7.4 测试树（现为日常内核分支）
 
-测试树把 kernel-ark 7.3.8 上已验证的设备适配整批 3-way 应用到 7.4，编译并
-装配 boot.img、上机验证，再从中拆出上游 commit。测试树的临时配置和下游实现
-不进入上游。
+`liuqin-7.4-test` 已重放到主线 RC（当前基座 `1e61db4`，v7.4-rc7 之后），
+设备补丁以有序提交覆盖主线；CI 产出内核 artifact 和 boot.7z，集成仓直接
+消费。kernel-ark 只作回退/参考。分支里的设备实现继续按主线框架收敛，再拆出
+上游 commit；临时配置和下游实现不进入上游。
 
 当前已知点：
 
-- 测试配置需要 `SM_DISPCC_8450=y`、`DRM_SIMPLEDRM=y`，否则面板不 probe。
+- 日常构建使用 Fedora 生产配置（`liuqin.config` + `liuqin-fedora.config`）：
+  显示链按模块加载（`SM_DISPCC_8450=m`、`DRM_PANEL_NOVATEK_NT36532=m`）、
+  `DRM_SIMPLEDRM=y`、SELinux 开启；不再合并 `liuqin-test.config`。
 - bonded dual-DSI PLL 要在 `vco_set_rate()`/`vco_prepare()` 的正确时机写
   `PLL_SYSTEM_MUXES`；pre-seed 只对 standalone PHY 生效。
 - ABL 运行时根 compatible 是原厂 `qcom,cape-mtp`/`qcom,cape`/`qcom,mtp`；
@@ -94,10 +97,12 @@ DTS 或需重写为通用机制；topology、UCM、固件分别走各自上游�
 
 ## 下一步
 
-1. 用户推送 `kernel-ark/liuqin-fedora`，确认 7.3.8 设备内核 CI 仍出产物；
-   升级 Fedora 基座时另做 orphan 快照重放。
-2. 推 `linux/liuqin-7.4-test` 触发 CI，上机验证；处理 ABL 根 compatible
-   和两处测试树 fork 文件后，再拆上游 commit。
+1. 推送 `linux/liuqin-7.4-test` 触发 `liuqin-kernel.yml`，确认内核 artifact
+   和内核包产出；再跑集成仓 `fedora-rootfs`，一次刷机验证主线内核 + KDE
+   Edition 用户态。
+2. 在 `linux/liuqin-7.4-test` 上继续收敛设备实现（`sc8280xp.c`、面板驱动），
+   并纳入邮件列表的在途改动（Iris2 CP_NON_PIXEL、wakeirq、pmic_glink/UCSI
+   系列等）；每次发送前查 lore。
 3. 完成 `linux/liuqin-sm8475` 的编译和上机验证，按板级前置补测试。
 4. 传感器先参与在途 MR 验证；音频先发通用修复；每次发送前查 lore。
 5. 未上机验证的结论只写“待验证”，状态同步到 `STATUS.zh-CN.md`。

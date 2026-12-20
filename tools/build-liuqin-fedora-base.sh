@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 #
-# 从 Fedora KDE Plasma Mobile 的 Live ISO 里取出根文件系统。
+# 从 Fedora KDE Plasma Desktop Edition 的 Live ISO 里取出根文件系统。
 #
-# Fedora 45 的 aarch64 有两份产物：Live ISO（2.5 GiB）和 Disk 镜像（raw.xz，
+# Fedora 45 的 aarch64 有两份产物：Live ISO（约 3.3 GiB）和 Disk 镜像（raw.xz，
 # 里面是 btrfs 的根）。我们用 Live ISO：里面的根是 ext4，和现在 Ubuntu 线的
 # casper 路线是同一个思路，拿到手就能直接当 ext4 根用，不用动 initramfs。
 #
@@ -31,9 +31,9 @@ set -eu
 
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 base_dir=${FEDORA_BASE_DIR:-"$project_root/tools/local/fedora-kde-mobile-45-arm64"}
-iso_name=${FEDORA_ISO_NAME:-Fedora-KDE-Mobile-Live-45-1.4.aarch64.iso}
-iso_url=${FEDORA_ISO_URL:-https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Spins/aarch64/iso/$iso_name}
-checksum_name=${FEDORA_CHECKSUM_NAME:-Fedora-Spins-45-1.4-aarch64-CHECKSUM}
+iso_name=${FEDORA_ISO_NAME:-Fedora-KDE-Desktop-Live-45-1.4.aarch64.iso}
+iso_url=${FEDORA_ISO_URL:-https://dl.fedoraproject.org/pub/fedora/linux/releases/45/KDE/aarch64/iso/$iso_name}
+checksum_name=${FEDORA_CHECKSUM_NAME:-Fedora-KDE-45-1.4-aarch64-CHECKSUM}
 checksum_url=${iso_url%/*}/$checksum_name
 iso=$base_dir/$iso_name
 checksum_file=$base_dir/$checksum_name
@@ -273,7 +273,7 @@ report() {
 	fi
 	printf 'packages:         %s\n' "$pkg_count"
 
-	for pkg in plasma-mobile plasma-workspace plasma-setup sddm selinux-policy-targeted systemd; do
+	for pkg in plasma-desktop plasma-workspace plasma-setup plasma-login-manager sddm selinux-policy-targeted systemd; do
 		if command -v rpm >/dev/null 2>&1 && rpm --root "$root" -q "$pkg" >/dev/null 2>&1; then
 			printf '  %-24s %s\n' "$pkg" "$(rpm --root "$root" -q "$pkg")"
 		else

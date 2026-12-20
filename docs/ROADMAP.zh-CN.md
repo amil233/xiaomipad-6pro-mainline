@@ -1,19 +1,19 @@
-# 工作优先级（2026-12-16）
+# 工作优先级（2026-12-20）
 
 当前状态看 [`STATUS.zh-CN.md`](STATUS.zh-CN.md)。
 
 ## 结论
 
 1. 设备是测试机：保留一份已知可启动的 boot.img 和对应内核模块即可快速回退。
-2. 设备内核在 `kernel-ark/liuqin-fedora`，上游补丁在 `linux/`，两条线分开。
+2. 设备内核在 `linux/liuqin-7.4-test`（有序覆盖主线）；kernel-ark 只作回退。
 3. 当前迁移顺序：音频调音 → 待机 → 视频硬编/硬解。相机是 backlog，不排期。
 
 ## 基线
 
 | 项 | 状态 |
 |---|---|
-| 内核 | kernel-ark `liuqin-fedora`：7.3.8 + Fedora 补丁 + 设备提交 |
-| 根 | Fedora 45 KDE Plasma Mobile，`userdata` ext4，A 槽启动 |
+| 内核 | linux `liuqin-7.4-test`：主线 `1e61db4`（v7.4-rc7 之后）+ 有序设备补丁 |
+| 根 | Fedora 45 KDE Plasma Desktop Edition，`userdata` ext4，A 槽启动 |
 | 上游 | `linux/master` 跟随 `torvalds/linux`；板级草稿 `liuqin-sm8475`；测试树 `liuqin-7.4-test` |
 | 工具 | `b4` 在 `~/.local/bin/b4`，流程见 `KERNEL-WORKFLOW.zh-CN.md` |
 
@@ -73,7 +73,7 @@ DTS 相机节点、libcamera 配置、EEPROM 校准服务。KDE 侧选择自己�
 
 ## 执行顺序
 
-1. 完成 7.4 测试树的 CI 与实机验证，处理 ABL 根 compatible 限制。
+1. 跑 `linux/liuqin-7.4-test` CI 和集成仓 `fedora-rootfs`，一次刷机验证主线内核 + KDE Edition 用户态；继续处理 ABL 根 compatible。
 2. 按 `UPSTREAM.zh-CN.md` 推进板级草稿和通用补丁；发送/推送由用户执行。
 3. 依次迁移音频调音（stereo）、待机 DTB + 日志、视频硬编/硬解。
 4. 每一步上机验证后再更新 `STATUS.zh-CN.md`。

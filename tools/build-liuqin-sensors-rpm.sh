@@ -280,7 +280,7 @@ EOF
 }
 
 ensure_tree_packages() {
-	# 树里缺的运行时包，从容器自己的仓库抓下来装进树：KDE Mobile 的包集和
+	# 树里缺的运行时包，从容器自己的仓库抓下来装进树：KDE Edition 的包集和
 	# Workstation 不一样，libqmi / libqrtr-glib / protobuf-c 不一定在。
 	# 只抓这几个包本身（不 --resolve），它们的依赖（glibc、glib2）树里本来就有，
 	# 避免顺带把整个基础系统换成仓库版本。
@@ -330,7 +330,7 @@ check_tree() {
 	say "hexagonrpcd: $tree/usr/bin/hexagonrpcd"
 	say "patched proxy: $tree/usr/libexec/liuqin-iio-sensor-proxy"
 	# libssc 在运行时要链 libqmi-glib、libqrtr-glib、libprotobuf-c。这三份都不是
-	# Fedora iio-sensor-proxy 包的依赖（那个包只要 glib/gudev/polkit），KDE Mobile
+	# Fedora iio-sensor-proxy 包的依赖（那个包只要 glib/gudev/polkit），KDE Edition
 	# 的包集里也不一定有。缺任何一个，ssccli 和代理都会在动态链接阶段直接退出，
 	# 表现就是 gate 失败、代理不出现——和内核、固件都没有关系。
 	for pkg in libqmi libqrtr-glib protobuf-c; do
