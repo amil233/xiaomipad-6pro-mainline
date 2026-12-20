@@ -62,8 +62,9 @@ jobs:
           run_id=${selection%% *}; head_sha=${selection#* }
           [ -n "$selection" ] && [ -n "$run_id" ] && [ -n "$head_sha" ] ||
             { echo "no successful kernel run on $branch" >&2; exit 1; }
-          mkdir -p project/ci
-          gh run download "$run_id" -R "$repo" -n "liuqin-kernel-$head_sha" -D project/ci
+          mkdir -p "project/ci/liuqin-kernel-$head_sha"
+          gh run download "$run_id" -R "$repo" -n "liuqin-kernel-$head_sha" \
+            -D "project/ci/liuqin-kernel-$head_sha"
           test -f "project/ci/liuqin-kernel-$head_sha/kernel-modules/kernel.release"
           ls project/ci
       - name: Build the initramfs

@@ -22,12 +22,25 @@ on:
       - 'tools/build-liuqin-fedora-image.sh'
       - 'tools/build-liuqin-fedora-boot.sh'
       - 'tools/verify-tree-runtime.py'
+      - 'tools/verify-liuqin-rpms.sh'
+      - 'tools/verify-unit-references.py'
+      - 'tools/liuqin-standby-dt.py'
       - 'tools/lib/build-initramfs.sh'
+      - 'tools/lib/build-bootimg.sh'
+      - 'tools/lib/abl-symbols.py'
+      - 'tools/lib/abl-dtb-ids.py'
+      - 'tools/fetch-busybox-arm64.sh'
+      - 'tools/fetch-aosp-mkbootimg.sh'
       - 'initramfs/**'
       - 'tools/fedora-container.sh'
       - 'tools/lib/rootfs-manifest.sh'
       - 'tools/lib/kernel-artifact.sh'
       - 'device/native-bootargs.txt'
+      - 'device/abl-analysis/**'
+      - 'device/firmware-pool/**'
+      - 'device/boot/**'
+      - 'device/charger-mode/**'
+      - 'device/liuqin-abl-boot-overlay.dts'
       - 'kernel/source.json'
       - '.github/workflows/fedora-rootfs.yml'
   workflow_dispatch:
@@ -86,8 +99,9 @@ jobs:
           run_id=${selection%% *}; head_sha=${selection#* }
           [ -n "$selection" ] && [ -n "$run_id" ] && [ -n "$head_sha" ] ||
             { echo "no successful kernel run on $branch" >&2; exit 1; }
-          mkdir -p project/ci
-          gh run download "$run_id" -R "$repo" -n "liuqin-kernel-$head_sha" -D project/ci
+          mkdir -p "project/ci/liuqin-kernel-$head_sha"
+          gh run download "$run_id" -R "$repo" -n "liuqin-kernel-$head_sha" \
+            -D "project/ci/liuqin-kernel-$head_sha"
           kernel_dir="project/ci/liuqin-kernel-$head_sha"
           test -f "$kernel_dir/kernel/build-info.json"
           test -f "$kernel_dir/kernel/arch/arm64/boot/Image"
