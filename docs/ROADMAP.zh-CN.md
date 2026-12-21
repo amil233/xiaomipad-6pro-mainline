@@ -1,4 +1,4 @@
-# 工作优先级（2026-12-20）
+# 工作优先级（2026-12-21）
 
 当前状态看 [`STATUS.zh-CN.md`](STATUS.zh-CN.md)。
 
@@ -12,7 +12,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 内核 | linux `liuqin-7.4-test`：主线 `1e61db4`（v7.4-rc7 之后）+ 有序设备补丁 |
+| 内核 | linux `liuqin-7.4-test`：主线 `v7.4`（`87b69755`，2026-12-20）+ 有序设备补丁 |
 | 根 | Fedora 45 KDE Plasma Desktop Edition，`userdata` ext4，A 槽启动 |
 | 上游 | `linux/master` 跟随 `torvalds/linux`；板级草稿 `liuqin-sm8475`；测试树 `liuqin-7.4-test` |
 | 工具 | `b4` 在 `~/.local/bin/b4`，流程见 `KERNEL-WORKFLOW.zh-CN.md` |

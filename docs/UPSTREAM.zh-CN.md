@@ -1,7 +1,7 @@
 # 上游化状态与计划
 
-状态：2026-12-20。上游基线为 `torvalds/linux` `master`（`1e61db4`，
-2026-12-19，v7.4-rc7 之后）；设备日常内核为 `linux/liuqin-7.4-test`
+状态：2026-12-21。上游基线为 `torvalds/linux` `master`（`87b69755`，
+Linux 7.4，2026-12-20）；设备日常内核为 `linux/liuqin-7.4-test`
 （主线 + 有序设备补丁，待一次整机刷机验证）。kernel-ark 只作回退/参考。
 
 ## 规则
@@ -17,7 +17,7 @@
 
 | 分支 | 用途和状态 |
 |---|---|
-| `linux/master` | 跟随 `origin/master`（torvalds/linux），当前 `1e61db4` |
+| `linux/master` | 跟随 `origin/master`（torvalds/linux），当前 v7.4 `87b69755` |
 | `linux/liuqin-sm8475` | 板级草稿：`dt-bindings` + `sm8475.dtsi` + `liuqin (basic)` 共 3 个 commit；待编译和上机验证 |
 | `linux/liuqin-7.4-test` | 设备日常内核：主线 RC + 有序设备补丁，CI 出内核 artifact 和 boot.7z，集成仓直接消费 |
 | `kernel-ark/liuqin-fedora` | 回退内核与参考；基座 `fedora-7.3` / `kernel-7.3.8-0` |
@@ -39,7 +39,7 @@
 
 ## 7.4 测试树（现为日常内核分支）
 
-`liuqin-7.4-test` 已重放到主线 RC（当前基座 `1e61db4`，v7.4-rc7 之后），
+`liuqin-7.4-test` 已重放到主线 `v7.4`（当前基座 `87b69755`），
 设备补丁以有序提交覆盖主线；CI 产出内核 artifact 和 boot.7z，集成仓直接
 消费。kernel-ark 只作回退/参考。分支里的设备实现继续按主线框架收敛，再拆出
 上游 commit；临时配置和下游实现不进入上游。

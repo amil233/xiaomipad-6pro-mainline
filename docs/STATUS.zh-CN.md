@@ -1,4 +1,4 @@
-# 状态（2026-12-20）
+# 状态（2026-12-21）
 
 Xiaomi Pad 6 Pro（liuqin，128G，天马 `m81_36_02_0a`）当前实机仍运行 Fedora 45
 KDE Plasma Mobile + kernel-ark 7.3.8 单系统：从 `boot_a` 启动，根在 `userdata`
@@ -11,10 +11,10 @@ Desktop Edition，集成仓改取 linux-liuqin 产物。
 | 项 | 状态 |
 |---|---|
 | 实机（未刷新镜像） | Fedora 45 KDE Plasma Mobile，单系统，A 槽启动；kernel-ark 7.3.8 |
-| 目标内核 | `linux/liuqin-7.4-test`：主线 `master`（`1e61db4`，2026-12-19，v7.4-rc7 之后）+ 有序设备补丁；kernel-ark 仅作回退/参考 |
+| 目标内核 | `linux/liuqin-7.4-test`：主线 `v7.4`（`87b69755`，2026-12-20）+ 有序设备补丁；kernel-ark 仅作回退/参考 |
 | 目标用户态 | Fedora 45 KDE Plasma Desktop Edition（ISO 在 `releases/45/KDE/aarch64/iso`） |
 | 整机镜像 | `xiaomipad-6pro-mainline/liuqin-installer-fedora`；`fedora-rootfs` 取 linux-liuqin 的 `liuqin-kernel-<commit>` artifact，安装其中的 kernel RPM |
-| 上游主线 | `linux/master` 同步 `torvalds/linux`（`1e61db4`，2026-12-19）；`linux/liuqin-sm8475` 为板级草稿 |
+| 上游主线 | `linux/master` 同步 `torvalds/linux`（`87b69755`，Linux 7.4，2026-12-20）；`linux/liuqin-sm8475` 为板级草稿 |
 
 已验证（实机，旧 kernel-ark + KDE Mobile 组合）：启动、显示、触控、音频、传感器
 （加速度计、环境光、自动旋转）、Wi-Fi、`dnf`、`liuqin-provision`、`resize2fs`、
@@ -22,7 +22,7 @@ Desktop Edition，集成仓改取 linux-liuqin 产物。
 
 ## 进行中
 
-- **主线内核 + Fedora 用户态**：`liuqin-7.4-test` 已重放到主线 `1e61db4`，配置
+- **主线内核 + Fedora 用户态**：`liuqin-7.4-test` 已重放到 `v7.4`（`87b69755`），配置
   改为 Fedora 生产配置（SELinux、模块化显示链、TEE/QSEECOM），CI 上传
   `liuqin-kernel-<commit>` artifact（含 `kernel-rpm/`）。尚未结合用户态在真机验证。
 - **KDE Edition rootfs**：ISO、校验和与包检查已切到 KDE Plasma Desktop Edition；
