@@ -264,6 +264,7 @@ check_tree() {
 		/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot.wmfw \
 		/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot.bin \
 		/usr/lib/firmware/qcom/sm8450/Xiaomi-Pad-6-Pro-tplg.bin \
+		/usr/lib/firmware/updates/qcom/vpu/vpu20_4v.mbn \
 		/usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf \
 		/usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf; do
 		tree_firmware_present "$path" || die "missing in the tree: $path"
