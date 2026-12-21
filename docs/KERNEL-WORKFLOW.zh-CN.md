@@ -1,6 +1,6 @@
 # 内核工作流（git + b4）
 
-面向 `linux/` 的上游补丁准备；push、发信由用户执行。上游基线看
+面向 `linux/` 的上游补丁准备；push、发信由用户执行。上游基线见
 [`UPSTREAM.zh-CN.md`](UPSTREAM.zh-CN.md)。
 
 ## 1. 环境
@@ -22,8 +22,7 @@ git config sendemail.from            "Your Real Name <you@163.com>"
 git config sendemail.confirm         auto
 ```
 
-授权码交给 credential helper，或放入权限 600 的 `~/.authinfo`。第一次发送
-先自测：
+授权码交给 credential helper，或放入权限 600 的 `~/.authinfo`。第一次发送先自测：
 
 ```sh
 b4 send --reflect
@@ -44,7 +43,7 @@ git status --short
 
 ```sh
 b4 prep -n liuqin-<topic> -f <base-tag>   # 例如 v7.4-rc6，按 git tag 选
-git commit                                 # 一个系列只做一件事
+git commit                                 # 一个系列聚焦一个主题
 b4 prep --edit-cover                       # 写 cover letter
 b4 prep -c                                 # 按 MAINTAINERS 补 To/Cc
 b4 prep --check                            # 本地检查
@@ -88,15 +87,15 @@ b4 prep --cleanup b4/liuqin-<topic>   # 确认合入后归档分支
 
 ## 5. 提交规则
 
-- 一个系列一个主题；分支用 `b4/<topic>`；`master` 只做 upstream 同步。
-- commit message 写现象 → 根因 → 修法 → 验证；除非板级数据，不写设备名。
-- `Signed-off-by` 由提交者本人 review 后签署，AI 不代签；cover letter 如实
-  披露 AI 辅助和验证范围。
-- `checkpatch --strict` 必须通过；不在本机编译内核，编译验证交给 CI 或上游
-  0-day，结果写入 cover。
+- 一个系列聚焦一个主题；分支用 `b4/<topic>`；`master` 用于 upstream 同步。
+- commit message 按现象 → 根因 → 修法 → 验证记录；板级数据 commit 标注设备名。
+- `Signed-off-by` 由提交者本人在 review 后签署；AI 辅助内容和验证范围在
+  cover letter 中如实披露。
+- `checkpatch --strict` 通过；编译验证在 CI 或上游 0-day 完成，结果写入 cover。
 - 上游已有等价提交时用 `git cherry-pick -x <sha>`；冲突按上游当前实现重写。
-- 设备日常内核在 `linux/liuqin-7.4-test`，有序补丁覆盖主线；kernel-ark 只作参考和回退。
-- 上游只有 `torvalds/linux`；`Github` remote 只用于保存/展示测试分支和 CI。
+- 设备日常内核在 `linux/liuqin-7.4-test`，有序补丁覆盖主线；kernel-ark 作为参考
+  和回退内核保留。
+- 上游仓库为 `torvalds/linux`；`Github` remote 用于保存和展示测试分支及 CI。
 
 ## 6. 常见问题
 
@@ -104,7 +103,7 @@ b4 prep --cleanup b4/liuqin-<topic>   # 确认合入后归档分支
 |---|---|
 | `b4: command not found` | `export PATH="$HOME/.local/bin:$PATH"` |
 | `b4 mbox -o <dir>` 报 `FileNotFoundError` | 先 `mkdir -p <dir>` |
-| lore 返回 403 | 用 `b4` 或浏览器取，不用裸 `curl` |
+| lore 返回 403 | 用 `b4` 或浏览器获取，避开裸 `curl` |
 | `git: 'send-email' is not a git command` | 用 `b4 send` |
-| `b4 send` 找不到 base | `b4 prep -f <tag>` 重新指定 |
-| 网络不可用 | `b4 --offline-mode` 做本地检查 |
+| `b4 send` 的 base 查询 | `b4 prep -f <tag>` 重新指定 |
+| 离线环境 | `b4 --offline-mode` 做本地检查 |

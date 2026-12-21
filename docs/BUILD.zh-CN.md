@@ -2,7 +2,8 @@
 
 内核在 `linux-liuqin` 的 `liuqin-7.4-test` 分支由 GitHub Actions 编译；整机镜像在
 `xiaomipad-6pro-mainline` 的 `fedora-rootfs` 工作流上装配。集成仓取 linux-liuqin
-最新成功构建的内核 artifact 和内核包；kernel-ark 只作参考/回退，不再参与构建。
+最新成功构建的内核 artifact 和内核包；kernel-ark 作为参考和回退内核保留。
+当前实机验证内核为 `kernel-liuqin-7.4.0-liuqin.g5ebffcabb380`。
 
 ## 1. 产物
 
@@ -27,9 +28,8 @@ CI 随内核一起构建，用于更新根里的模块和 release 标记。
     `kernel.commit`、`SHA256SUMS`；
   - `kernel-rpm/`：`kernel-liuqin-*.aarch64.rpm`。
 
-设备配置是 `liuqin/config/liuqin.config` + `liuqin/config/liuqin-fedora.config`
-（SELinux、模块化显示链、TEE/QSEECOM），在 arm64 defconfig 上合并；不再使用
-kernel-ark 的 Fedora 配置层，也不再合并 `liuqin-test.config`。
+设备配置由 `liuqin/config/liuqin.config` + `liuqin/config/liuqin-fedora.config`
+（SELinux、模块化显示链、TEE/QSEECOM）合并到 arm64 defconfig 得到。
 
 ## 3. 镜像 CI（`fedora-rootfs`）
 
@@ -51,8 +51,8 @@ kernel-ark 的 Fedora 配置层，也不再合并 `liuqin-test.config`。
    `e2fsck`/卷标/`debugfs` 检查；
 7. 生成 `boot.7z` 和 `rootfs.7z`，第三个 artifact 保存 RPM、校验和与报告。
 
-装配后还会在 CI 跑离线校验：`tools/verify-tree-runtime.py` 检查 ELF 依赖链，
-以及启动链的单元、udev、D-Bus、策略和服务。任一失败不出镜像。
+装配后会在 CI 跑离线校验：`tools/verify-tree-runtime.py` 检查 ELF 依赖链，
+以及启动链的单元、udev、D-Bus、策略和服务。离线校验通过后生成镜像。
 
 运行环境：`ubuntu-26.04-arm`（arm64）；RPM 步骤在 `fedora:45` 容器内执行，
 `tools/fedora-container.sh` 固定 `--platform linux/arm64` 并核对架构。
@@ -66,7 +66,8 @@ kernel-ark 的 Fedora 配置层，也不再合并 `liuqin-test.config`。
 2. 在平板上安装同一次构建的 `kernel-liuqin-*.aarch64.rpm`；
 3. 刷 `boot_a`。
 
-rootfs 只在内核版本标记之外的内容变化时才需要重刷；常规换内核不动 rootfs。
+rootfs 保留原有内容；常规内核更新通过更新 boot.img 和内核 RPM 完成。用户态
+内容变化时，重新生成并刷入 rootfs。
 
 ## 5. 输入来源
 
