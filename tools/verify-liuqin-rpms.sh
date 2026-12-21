@@ -49,6 +49,7 @@ require() {
 
 # 设备包：权限规则、固件、UCM2、救援通道
 require /etc/udev/rules.d/80-liuqin-fastrpc.rules
+require /etc/modules-load.d/liuqin-audio.conf
 require /usr/lib/firmware/updates/ath11k/WCN6855/hw2.0/board-2.bin
 require /usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf
 require /usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf

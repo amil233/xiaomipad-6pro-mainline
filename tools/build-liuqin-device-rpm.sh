@@ -130,6 +130,8 @@ build_rpm() {
 	cp "$overlay/usr/local/sbin/liuqin-suspend-log" "$stage/usr/local/sbin/"
 	cp "$overlay/usr/lib/systemd/system-sleep/50-liuqin-suspend-log" \
 		"$stage/usr/lib/systemd/system-sleep/"
+	mkdir -p "$stage/etc/modules-load.d"
+	cp "$overlay/etc/modules-load.d/liuqin-audio.conf" "$stage/etc/modules-load.d/"
 	mkdir -p "$stage/usr/share/pipewire/client.conf.d" \
 		"$stage/usr/share/pipewire/pipewire-pulse.conf.d"
 	cp "$overlay/usr/share/pipewire/client.conf.d/50-quad-upmix.conf" \
@@ -169,6 +171,7 @@ mkdir -p %{buildroot}
 cp -a $stage/. %{buildroot}/
 %files
 /etc/udev/rules.d/80-liuqin-fastrpc.rules
+/etc/modules-load.d/liuqin-audio.conf
 /usr/lib/firmware
 /usr/share/alsa/ucm2
 /usr/local/bin/busybox
@@ -249,6 +252,7 @@ check_tree() {
 		/usr/local/sbin/liuqin-init \
 		/usr/local/sbin/liuqin-provision \
 		/usr/local/bin/busybox \
+		/etc/modules-load.d/liuqin-audio.conf \
 		/etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service \
 		/etc/systemd/system/rmtfs.service.d/10-liuqin.conf \
 		/etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf \
