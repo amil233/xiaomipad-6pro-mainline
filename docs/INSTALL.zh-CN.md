@@ -50,10 +50,14 @@ fastboot 命令。
 桌面后：
 
 ```sh
-sudo liuqin-provision       # 从 persist 读取 MAC、蓝牙地址、喇叭校准、传感器数据
-sudo reboot
-sudo resize2fs /dev/disk/by-partlabel/userdata   # 把根扩到整个 userdata
+sudo liuqin-init       # 扩根、从 persist 导入 MAC/蓝牙/喇叭校准/传感器数据并重启
 ```
+
+`liuqin-init` 依次执行 `resize2fs`（把根扩到整个分区）、`liuqin-provision`
+（从 persist 读取 MAC、蓝牙地址、喇叭校准、传感器数据）然后自动重启；
+加 `--no-reboot` 只做前两步。`liuqin-provision` 和手动 `resize2fs` 仍可单独使用。
+喇叭校准文件就绪后 UCM/PipeWire 才会把外放设备暴露出来，传感器 registry 也要
+重启后才会被 SLPI 重新读取。
 
 原厂 `persist` 有未 replay 的 ext4 journal 时，脚本先试只读挂载，失败后退到
 `ro,noload`，不写 persist。需要彻底修复时手动 replay：

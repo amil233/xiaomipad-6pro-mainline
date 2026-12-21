@@ -56,6 +56,8 @@ require /usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi-Quad.conf
 require /usr/share/pipewire/client.conf.d/50-quad-upmix.conf
 require /usr/share/pipewire/pipewire-pulse.conf.d/50-quad-upmix.conf
 require /usr/local/sbin/liuqin-rescue
+require /usr/local/sbin/liuqin-init
+require /usr/local/sbin/liuqin-provision
 require /usr/local/sbin/liuqin-suspend-log
 require /usr/lib/systemd/system-sleep/50-liuqin-suspend-log
 require /usr/local/bin/busybox

@@ -1,0 +1,74 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+#
+# First-boot setup for a freshly flashed Fedora root:
+#   1. grow the LIUQIN_ROOT filesystem to the end of its partition,
+#   2. import the per-device data from the factory persist partition
+#      (WLAN/BT addresses, speaker calibration, sensor registry and
+#      calibration), and
+#   3. reboot so the sensor DSP and the audio path read the new files.
+#
+# sudo liuqin-init [--no-reboot]
+set -eu
+
+die() { printf 'liuqin-init: %s\n' "$*" >&2; exit 1; }
+say() { printf 'liuqin-init: %s\n' "$*"; }
+
+usage() {
+	cat >&2 <<'EOF'
+usage: liuqin-init [--no-reboot]
+  Grow the LIUQIN_ROOT filesystem, import per-device data from persist and
+  reboot (pass --no-reboot to stop after provisioning).
+EOF
+}
+
+reboot=1
+while [ $# -gt 0 ]; do
+	case $1 in
+	--no-reboot) reboot=0 ;;
+	--reboot) reboot=1 ;;
+	-h|--help) usage; exit 0 ;;
+	*) usage; die "unknown argument: $1" ;;
+	esac
+	shift
+done
+
+[ "$(id -u)" = 0 ] || die 'run as root: sudo liuqin-init'
+
+command -v resize2fs >/dev/null 2>&1 || die 'resize2fs is missing (install e2fsprogs)'
+[ -x /usr/local/sbin/liuqin-provision ] || die 'liuqin-provision is missing'
+
+root_dev=$(findfs LABEL=LIUQIN_ROOT 2>/dev/null || true)
+if [ -z "$root_dev" ] && [ -b /dev/disk/by-partlabel/userdata ]; then
+	root_dev=$(readlink -f /dev/disk/by-partlabel/userdata)
+fi
+[ -n "$root_dev" ] && [ -b "$root_dev" ] ||
+	die 'cannot find the LIUQIN_ROOT filesystem block device'
+case $(blkid -o value -s TYPE "$root_dev" 2>/dev/null || true) in
+ext4) ;;
+*) die "$root_dev is not an ext4 filesystem" ;;
+esac
+
+say "growing $root_dev to the end of its partition"
+resize2fs "$root_dev" || die "resize2fs failed on $root_dev"
+
+say 'importing per-device data from persist'
+/usr/local/sbin/liuqin-provision || die 'liuqin-provision failed; not rebooting'
+
+for ch in TL TR BL BR; do
+	[ -f "/usr/lib/firmware/cirrus/cs35l41-liuqin-$ch-calr.bin" ] ||
+		die "speaker calibration is missing after provisioning: $ch"
+done
+say 'speaker calibration present for TL/TR/BL/BR'
+
+if [ "$reboot" = 1 ]; then
+	say 'rebooting to apply the imported sensor registry and speaker calibration'
+	sync
+	if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+		systemctl reboot || die 'reboot failed'
+	else
+		reboot || die 'reboot failed'
+	fi
+else
+	say 'done; reboot before expecting the sensor stack and audio path to use the new data'
+fi

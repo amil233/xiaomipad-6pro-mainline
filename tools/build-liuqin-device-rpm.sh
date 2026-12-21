@@ -105,6 +105,7 @@ build_rpm() {
 		"$stage/etc/udev/rules.d"
 	cp "$overlay/usr/local/bin/liuqin-shell" "$stage/usr/local/bin/"
 	cp "$overlay/usr/local/sbin/liuqin-rescue" "$overlay/usr/local/sbin/liuqin-usb-rescue" "$stage/usr/local/sbin/"
+	cp "$overlay/usr/local/sbin/liuqin-init" "$stage/usr/local/sbin/"
 	cp "$busybox" "$stage/usr/local/bin/busybox"
 	cp "$overlay/etc/systemd/system/liuqin-usb-rescue.service" "$stage/etc/systemd/system/"
 	ln -sfn ../liuqin-usb-rescue.service \
@@ -137,6 +138,7 @@ build_rpm() {
 		"$stage/usr/share/pipewire/pipewire-pulse.conf.d/"
 	chmod 0755 "$stage/usr/local/bin/liuqin-shell" "$stage/usr/local/bin/busybox" \
 		"$stage/usr/local/sbin/liuqin-rescue" "$stage/usr/local/sbin/liuqin-usb-rescue" \
+		"$stage/usr/local/sbin/liuqin-init" \
 		"$stage/usr/local/sbin/liuqin-suspend-log"
 
 	say 'staging UCM2'
@@ -174,6 +176,7 @@ cp -a $stage/. %{buildroot}/
 /usr/local/sbin/liuqin-provision
 /usr/local/sbin/liuqin-rescue
 /usr/local/sbin/liuqin-usb-rescue
+/usr/local/sbin/liuqin-init
 /usr/local/sbin/liuqin-suspend-log
 /usr/lib/systemd/system-sleep/50-liuqin-suspend-log
 /etc/systemd/system/liuqin-usb-rescue.service
@@ -243,6 +246,7 @@ check_tree() {
 	[ -d "$tree" ] || die "no Fedora tree at $tree"
 	for path in \
 		/usr/local/sbin/liuqin-rescue \
+		/usr/local/sbin/liuqin-init \
 		/usr/local/sbin/liuqin-provision \
 		/usr/local/bin/busybox \
 		/etc/systemd/system/multi-user.target.wants/liuqin-usb-rescue.service \
