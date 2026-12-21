@@ -586,7 +586,7 @@ storage_prepare_persistent_root() {
 		fi
 		storage_probe_mounted=true
 		if ! "$BB" mount --bind "$storage_probe_root/$storage_root_subdir" "$storage_newroot"; then
-			log "persistent GNOME subroot bind failed"
+			log "persistent subroot bind failed"
 			storage_abort
 			return 1
 		fi
@@ -832,7 +832,7 @@ if [ "$charger_boot" = true ]; then
 		log "critical: charger boot lacks its exact low-power state machine; refusing normal boot"
 	fi
 	# PID 1 must stay alive even if a damaged helper cannot exec.  Never fall
-	# through to gadget setup, persistent-root preparation, or GNOME.
+	# through to gadget setup, persistent-root preparation, or the desktop.
 	while :; do sleep 60; done
 fi
 

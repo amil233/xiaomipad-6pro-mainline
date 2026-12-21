@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 #
-# Stage-1 charger-mode state machine.  This file is intentionally not copied
-# by the current initramfs builder: it is the reviewed input for a later,
-# separately identified M2 boot-image change.
+# Stage-1 charger-mode state machine.  build-initramfs.sh copies it into the
+# initramfs when charger mode is enabled (the Fedora persistent image requires
+# it), together with the two statically built helpers.
 #
 # It has no mount, root-selection, slot, desktop, or shutdown operation.  Its
 # only terminal actions are the two explicit reboot requests made by the
@@ -53,7 +53,8 @@ charger_value() {
 	}
 	IFS= read -r charger_read_value <"$1" || charger_read_value=NA
 	case $charger_read_value in
-		*' '*|*'	'*|*''*)
+		*' '*|*'	'*|*'
+'*)
 			printf '%s\n' NA ;;
 		*) printf '%s\n' "$charger_read_value" ;;
 	esac

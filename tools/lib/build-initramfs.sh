@@ -97,7 +97,7 @@ if [ "$root_profile" = fedora ] && [ "$charger_mode" != 1 ]; then
 fi
 if [ "$root_profile" = fedora ]; then
 	[ -d "$wlan_hsp2_tuple/hw2.0" ] && [ -d "$wlan_hsp2_tuple/hw2.1" ] || {
-		echo "error: the GNOME image requires the reviewed HSP2 WLAN tuple: $wlan_hsp2_tuple" >&2
+		echo "error: the Fedora image requires the reviewed HSP2 WLAN tuple: $wlan_hsp2_tuple" >&2
 		exit 1
 	}
 	for wlan_name in amss.bin m3.bin board-2.bin regdb.bin; do
