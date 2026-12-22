@@ -29,13 +29,14 @@
 驱动会执行 host reset/restore 并打印 `host_regs`、`UFS_DBG_RD_*`、`TSTBUS_*`
 等完整转储，所以日志会突然变长。2026-12-22 这次启动累计 32 次
 `ufshcd_check_errors`，检查时统计为 PA 9、DL 42、Host Reset 14、LU Reset 15；
-更早的 boot 记录在同一内核下为 1–206 次不等。当前没有 EXT4、I/O 错误或
-只读重挂载，后续采样统计没有增长。
+更早的 boot 记录在同一内核下为 1–206 次不等。较早的采样中没有 EXT4、I/O
+错误或只读重挂载，后续采样统计也一度稳定；但在 2026-12-22 晚连续的 UFS
+失败和强制断电之后，根文件系统出现了下面的目录 checksum 损坏。
 
 这类 PA/DL 错误属于 UFS 链路质量问题。当前风险是偶发的 I/O 抖动；如果
 `Host Resets`/`Data Link Layer errors` 持续增长，或出现 fatal error、SCSI abort、
 `EXT4-fs error`、`I/O error`、`remount read-only`，则升级为可用性和数据完整性风险。
-本轮启动日志清理没有修改 UFS 驱动；另有一个独立的实验提交，见下文。
+UFS 驱动保持原状；曾测试的 reset 顺序实验已回退，见下文。
 日常仍以观察以下统计和文件系统错误为主：
 
 ```sh
@@ -43,16 +44,34 @@ cat /sys/kernel/debug/ufshcd/*/stats
 journalctl -k -b --no-pager | grep -E 'ufshcd_check_errors|EXT4-fs (error|warning)|I/O error|remount.*read-only|SCSI error'
 ```
 
-### UFS reset 顺序实验
+### 根文件系统目录 checksum 损坏
 
-`liuqin-7.4-test` 上另有一个实验提交，把 `ufs_qcom_host_reset()` 从
+2026-12-22 晚，在多次 UFS 链路失败并长按电源强制断电之后，根文件系统开始
+反复出现：
+
+```text
+EXT4-fs error (device sda36): htree_dirblock_to_tree: Directory block failed checksum
+EXT4-fs error (device sda36): __ext4_find_entry: inode #260171: checksumming directory block 0
+```
+
+同错误在多个 boot 中重复出现，涉及 inode #260171、#260176、#260178、#260192、
+#260200，说明坏目录块已经落盘，普通重启不能修复。当前救援 initramfs 只有
+BusyBox，没有完整的 `e2fsck`；需要在根文件系统未挂载的环境中离线修复，或直接
+重刷干净的 `rootfs.simg`（需要保留数据时先备份）。不要在根仍挂载时运行
+`e2fsck`，也不要用反复强制断电处理 UFS 卡死。
+
+### UFS reset 顺序实验（已回退）
+
+`liuqin-7.4-test` 曾试验把 `ufs_qcom_host_reset()` 从
 `ufs_qcom_power_up_sequence()` 移到 `ufs_qcom_device_reset()` 的开头：每次
 device reset 前先 reset host，避免 host 仍在发送 flow-control/dummy 符号时
 复位设备。依据是 Qualcomm 2023 年报告的 SM8350/SM8450/SM8550 重启测试中
 `UECPA 0x80000002` / `UECDL 0x80004000` 的 lane 0 PHY error。
 
-该改动尚未在实机验证，若验证无益可直接 revert。上游若要合入，需要改成独立的
-vops 回调，而不是在 `device_reset` 的语义里顺带 reset host。
+实机测试中多次 KDE warm reboot 仍出现 `ufshcd_check_errors`（约 16–22s），
+测试期间还发生了一次系统卡死和上述 ext4 目录 checksum 损坏。无法证明该实验
+有收益，已回退；若以后重新尝试，应使用独立的 vops 回调，而不是在
+`device_reset` 的语义里顺带 reset host。
 
 ### 首次启动后的默认冷关机
 

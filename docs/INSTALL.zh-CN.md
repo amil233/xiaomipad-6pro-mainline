@@ -125,6 +125,9 @@ ls /sys/class/net/usb0                    # stage-1 的 NCM gadget
 - 遇到 initramfs 启动路径：使用 USB 网络救援 `telnet 192.168.7.2 2323`，见
   [`RESCUE.zh-CN.md`](RESCUE.zh-CN.md)；
 - 根分区扩展：`sudo resize2fs /dev/disk/by-partlabel/userdata`；
+- 根文件系统出现 `EXT4-fs error ... Directory block failed checksum`：通常发生在
+  UFS 连续报错并强制断电之后，普通重启无法修复；不需要保留数据时直接重刷干净的
+  `rootfs.simg`，需要保留数据时先备份，再重刷或离线运行 `e2fsck`；
 - 救援 shell 显示 `persistent root rejected: <原因>`；其中
   `kernel release mismatch` 对应 boot.img 和根里的内核版本配对问题，按同一次
   构建重刷 `boot.img` 与 `rootfs.simg`。
