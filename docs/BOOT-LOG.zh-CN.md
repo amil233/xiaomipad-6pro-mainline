@@ -15,6 +15,7 @@
 | `Failed to set sysctl parameter 'kernel.hung_task_panic=1'` | 内核没有 `CONFIG_DETECT_HUNG_TASK`，启动参数无法映射为 sysctl | 从 DTS、`native-bootargs.txt` 和 `build-bootimg.sh` 删除 `hung_task_panic=1`；hung task 检测保持关闭 |
 | `OF: .../liuqin-abl-overlay-sink: could not get #gpio-cells for /liuqin-abl-overlay-sink` | ABL overlay 注入的节点把 sink 当 GPIO provider，但 sink 只提供了 `#clock-cells` | `abl-symbols.py` 给 sink 补 `#gpio-cells = <2>` |
 | `akonadi_*` 反复 `SIGSEGV`、`akonadi_control.service` 超时、`drkonqi-coredump-processor` 运行超时 | 用户态 KDE PIM/Akonadi 崩溃链，与内核或 UFS 无直接关系 | 屏蔽 `akonadi_control.service` 和 `app-org.kde.kalendarac@autostart.service`，开机不再启动 Akonadi；KMail 包保留但不自动运行 |
+| `Unknown kernel command line parameters "softlockup_panic=1"` | 内核没有 `CONFIG_SOFTLOCKUP_DETECTOR`，该启动参数无法被识别 | 从 DTS、`native-bootargs.txt` 和 `build-bootimg.sh` 删除 `softlockup_panic=1` |
 
 ## 保留观察的已知日志
 
@@ -85,7 +86,7 @@ journalctl -k -b --no-pager | grep -E 'ufshcd_check_errors|EXT4-fs (error|warnin
 # 本轮修复结果
 modinfo snd-seq
 systemctl status systemd-modules-load.service --no-pager
-grep -E 'initcall_debug|ignore_loglevel|hung_task_panic' /proc/cmdline
+grep -E 'initcall_debug|ignore_loglevel|hung_task_panic|softlockup_panic' /proc/cmdline
 ls /sys/class/remoteproc/
 
 # Akonadi / KMail 不应被自动启动

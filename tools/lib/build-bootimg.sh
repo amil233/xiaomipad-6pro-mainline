@@ -38,12 +38,13 @@ partition_size=$((0x0c000000))
 # independently audited.
 #
 # initcall_debug and ignore_loglevel are deliberately absent: they flooded the
-# boot console, and the board DTS already omits them. hung_task_panic is also
-# left out because this configuration has no hung-task detector, so the option
-# only produced a sysctl error. keep_bootcon, clk_ignore_unused and
-# pd_ignore_unused remain for now and are tracked separately. Keep this string
-# equal to the DTS one; the build fails below if they drift.
-cmdline=${CMDLINE:-"earlycon=simplefb keep_bootcon console=drm_log console=tty0 initcall_blacklist=simplefb_driver_init clk_ignore_unused pd_ignore_unused rootwait mtdoops.dump_oops=1 softlockup_panic=1 panic=0 qcom_q6v5_pas.slpi_auto_boot=0"}
+# boot console, and the board DTS already omits them. hung_task_panic and
+# softlockup_panic are also left out because this configuration has neither
+# detector, so the options only produce a sysctl error and an unknown-parameter
+# message. keep_bootcon, clk_ignore_unused and pd_ignore_unused remain for now
+# and are tracked separately. Keep this string equal to the DTS one; the build
+# fails below if they drift.
+cmdline=${CMDLINE:-"earlycon=simplefb keep_bootcon console=drm_log console=tty0 initcall_blacklist=simplefb_driver_init clk_ignore_unused pd_ignore_unused rootwait mtdoops.dump_oops=1 panic=0 qcom_q6v5_pas.slpi_auto_boot=0"}
 header_cmdline=${HEADER_CMDLINE-$cmdline}
 
 for input in "$image" "$dtb" "$abl_overlay" "$ramdisk" "$dtc" "$fdtoverlay" \
