@@ -1,12 +1,14 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 #
-# 设备侧的文件型载荷：固件、WLAN board 数据、ALSA UCM2 配置。打成一个
-# `liuqin-device` RPM 装进 Fedora 的根。
+# 设备侧的文件型载荷：固件、WLAN board 数据、ALSA UCM2 配置，以及少量
+# 根文件系统策略（救援通道、Akonadi 自启动屏蔽）。打成一个 `liuqin-device`
+# RPM 装进 Fedora 的根。
 #
-# 只放文件，不装服务：桌面定制不在这里，KDE Plasma Desktop 自带亮度、
-# 电源菜单和虚拟键盘。需要跑起来的设备逻辑（MAC、蓝牙地址、传感器栈）在
-# `liuqin-sensors` / `device/fedora-overlay` 里。
+# 只放文件，不装服务：KDE Plasma Desktop 自带亮度、电源菜单和虚拟键盘。
+# 这里的 user mask 只关闭不使用的 Akonadi 自动启动，不替代桌面组件。需要跑起来
+# 的设备逻辑（MAC、蓝牙地址、传感器栈）在 `liuqin-sensors` /
+# `device/fedora-overlay` 里。
 #
 # 在 fedora:45 容器里跑：
 #   sh tools/fedora-container.sh 'sh tools/build-liuqin-device-rpm.sh build install'
@@ -125,6 +127,13 @@ build_rpm() {
 	mkdir -p "$stage/etc/systemd/user/grub-boot-success.service.d"
 	cp "$overlay/etc/systemd/user/grub-boot-success.service.d/10-liuqin.conf" \
 		"$stage/etc/systemd/user/grub-boot-success.service.d/"
+	# Akonadi only serves KDE PIM applications. Mask its control service and
+	# kalendarac's generated autostart unit so a desktop session does not spawn
+	# the crashing Akonadi stack; the package files stay installed.
+	mkdir -p "$stage/etc/systemd/user"
+	ln -sfn /dev/null "$stage/etc/systemd/user/akonadi_control.service"
+	ln -sfn /dev/null \
+		"$stage/etc/systemd/user/app-org.kde.kalendarac@autostart.service"
 	cp "$overlay/etc/udev/rules.d/80-liuqin-fastrpc.rules" "$stage/etc/udev/rules.d/"
 	mkdir -p "$stage/usr/lib/systemd/system-sleep"
 	cp "$overlay/usr/local/sbin/liuqin-suspend-log" "$stage/usr/local/sbin/"
@@ -159,13 +168,13 @@ build_rpm() {
 Name:           $pkg_name
 Version:        $version
 Release:        1
-Summary:        Xiaomi Pad 6 Pro (liuqin) firmware, WLAN board data and UCM2
+Summary:        Xiaomi Pad 6 Pro (liuqin) firmware, board data and rootfs policy
 License:        Proprietary and MIT
 BuildArch:      aarch64
 AutoReqProv:    no
 %description
-Firmware, the WLAN board data and the ALSA UCM2 configuration for the Xiaomi
-Pad 6 Pro (liuqin).  Files only: no services and no desktop customisation.
+Firmware, the WLAN board data, ALSA UCM2 configuration and small rootfs policy
+files for the Xiaomi Pad 6 Pro (liuqin).  Files only: no services.
 %install
 mkdir -p %{buildroot}
 cp -a $stage/. %{buildroot}/
@@ -187,6 +196,8 @@ cp -a $stage/. %{buildroot}/
 /etc/systemd/system/rmtfs.service.d/10-liuqin.conf
 /etc/NetworkManager/conf.d/99-liuqin-usb-rescue.conf
 /etc/systemd/user/grub-boot-success.service.d/10-liuqin.conf
+/etc/systemd/user/akonadi_control.service
+/etc/systemd/user/app-org.kde.kalendarac@autostart.service
 /usr/share/pipewire/client.conf.d/50-quad-upmix.conf
 /usr/share/pipewire/pipewire-pulse.conf.d/50-quad-upmix.conf
 EOF
@@ -268,6 +279,12 @@ check_tree() {
 		/usr/share/alsa/ucm2/conf.d/sm8450/Xiaomi-Pad-6-Pro.conf \
 		/usr/share/alsa/ucm2/Qualcomm/sm8450/Xiaomi-Pad-6-Pro/HiFi.conf; do
 		tree_firmware_present "$path" || die "missing in the tree: $path"
+	done
+	for path in \
+		/etc/systemd/user/akonadi_control.service \
+		/etc/systemd/user/app-org.kde.kalendarac@autostart.service; do
+		[ -L "$tree$path" ] && [ "$(readlink "$tree$path")" = /dev/null ] ||
+			die "not masked in the tree: $path"
 	done
 	say "firmware files: $(find "$tree/usr/lib/firmware" -type f | wc -l | tr -d ' ')"
 	say "package: $(rpm --root "$tree" -q $pkg_name 2>/dev/null || echo 'not installed')"

@@ -41,5 +41,6 @@ Xiaomi Pad 6 Pro（liuqin，128G，天马 `m81_36_02_0a`）实机已验证内核
 | [`BUILD.zh-CN.md`](BUILD.zh-CN.md) | 构建链与产物 |
 | [`INSTALL.zh-CN.md`](INSTALL.zh-CN.md) | 刷机、更新、回滚 |
 | [`RESCUE.zh-CN.md`](RESCUE.zh-CN.md) | initramfs 救援 |
+| [`BOOT-LOG.zh-CN.md`](BOOT-LOG.zh-CN.md) | 启动日志判读与已知噪声 |
 | [`KERNEL-WORKFLOW.zh-CN.md`](KERNEL-WORKFLOW.zh-CN.md) | b4 / git 上游流程 |
 | [`UPSTREAM.zh-CN.md`](UPSTREAM.zh-CN.md) | 上游化状态与计划 |

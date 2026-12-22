@@ -231,6 +231,9 @@ def main():
     lines = [f"\t{SINK_NODE_NAME} {{"]
     if args.sink_phandle:
         lines.append(f"\t\tphandle = <{sink_phandle:#x}>;")
+        # Overlay nodes reference the sink as a GPIO provider. Without a cell
+        # count, the OF core logs one error for every such property at probe.
+        lines.append("\t\t#gpio-cells = <2>;")
     lines += ["\t};", ""]
     lines.append("\t__symbols__ {")
     for name in symbols:
@@ -308,6 +311,8 @@ def main():
             )
         if rendered not in sink_body:
             raise SystemExit("error: the sink node lost its explicit phandle")
+        if "#gpio-cells = <0x02>;" not in sink_body:
+            raise SystemExit("error: the sink node lost #gpio-cells")
         mode = f"absorbing (phandle {sink_phandle:#x})"
     else:
         if "phandle" in sink_body:

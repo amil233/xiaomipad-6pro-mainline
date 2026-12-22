@@ -63,6 +63,8 @@ require /usr/local/sbin/liuqin-provision
 require /usr/local/sbin/liuqin-suspend-log
 require /usr/lib/systemd/system-sleep/50-liuqin-suspend-log
 require /usr/local/bin/busybox
+require /etc/systemd/user/akonadi_control.service
+require /etc/systemd/user/app-org.kde.kalendarac@autostart.service
 
 # 传感器包：daemon、ssccli、gate、桥接文件
 require /usr/bin/hexagonrpcd
