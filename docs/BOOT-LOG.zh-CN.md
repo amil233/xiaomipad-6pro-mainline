@@ -30,13 +30,35 @@
 等完整转储，所以日志会突然变长。2026-12-22 这次启动累计 32 次
 `ufshcd_check_errors`，检查时统计为 PA 9、DL 42、Host Reset 14、LU Reset 15；
 更早的 boot 记录在同一内核下为 1–206 次不等。较早的采样中没有 EXT4、I/O
-错误或只读重挂载，后续采样统计也一度稳定；但在 2026-12-22 晚连续的 UFS
-失败和强制断电之后，根文件系统出现了下面的目录 checksum 损坏。
+错误或只读重挂载；在 2026-12-22 晚连续的 UFS 失败和强制断电之后，根文件
+系统出现了下面的目录 checksum 损坏。
 
-这类 PA/DL 错误属于 UFS 链路质量问题。当前风险是偶发的 I/O 抖动；如果
-`Host Resets`/`Data Link Layer errors` 持续增长，或出现 fatal error、SCSI abort、
-`EXT4-fs error`、`I/O error`、`remount read-only`，则升级为可用性和数据完整性风险。
-UFS 驱动保持原状；曾测试的 reset 顺序实验已回退，见下文。
+**出现时间与触发条件。** 据实机观察，刷入 7.4 rootfs 后、执行首次
+`resize2fs` 和 `liuqin-provision` 之前没有 UFS 报错；执行后开始出现，并在此后
+的多个启动中持续。因此不能把这批错误直接当作与扩根无关的硬件老化，也不能只
+凭日志把它归结为“UFS 链路质量问题”。错误本身仍是 PA/DL 链路层错误；
+负载、gear/clock 切换、自动 Hibern8、PHY 参数和 warm reboot 都可能让它暴露，
+当前未确定是硬件、PHY/DT 还是 7.4 驱动问题。
+
+`liuqin-provision` 只读挂载 persist，并在根里写 MAC、蓝牙地址、喇叭校准和
+传感器 registry 等文件，不改 UFS 控制器、PHY、时钟或分区表。`resize2fs`
+在线扩根则会新增块组并安排 ext4 在后台清零新块组的 inode table
+（`ext4lazyinit`）；初始 rootfs 用 `lazy_itable_init=0` 创建，扩根前没有这个
+后台 I/O。这个新增的 I/O 与“扩根后才开始报错”的时间线吻合，但尚未验证为
+触发原因，也不能排除 7.4 基线与旧内核之间的 UFS 差异。
+
+需要先确认：
+
+1. 报错的 boot 中 `ext4lazyinit` 是否仍在运行：
+   `ps -eo pid,comm | grep '[e]xt4lazyinit'`；
+2. 首次 `ufshcd_check_errors` 是在运行 `resize2fs` 的同一个 boot，还是下一次
+   warm boot；
+3. 不扩根、只运行 `liuqin-provision` 时是否也报错。
+
+确认前不改 UFS 驱动。当前风险是偶发的 I/O 抖动；如果 `Host Resets`/`Data Link
+Layer errors` 持续增长，或出现 fatal error、SCSI abort、`EXT4-fs error`、
+`I/O error`、`remount read-only`，则升级为可用性和数据完整性风险。曾测试的
+reset 顺序实验已回退，见下文。
 日常仍以观察以下统计和文件系统错误为主：
 
 ```sh
@@ -79,6 +101,8 @@ device reset 前先 reset host，避免 host 仍在发送 flow-control/dummy 符
 `poweroff`，不再自动 warm reboot；请在关机完成后重新开机。`--no-shutdown`
 （旧的 `--no-reboot` 仍兼容）停留在当前系统，`--reboot` 可显式测试 warm reboot。
 这是针对“扩根后 warm reboot 曾使下一次启动进入持续 UFS 错误”的规避措施。
+它只覆盖 warm reboot 这条路径；是否也能避免扩根后的 `ext4lazyinit` 相关错误
+仍未验证。
 
 ### 音频与 SoundWire 早期探测
 
@@ -141,4 +165,14 @@ sudo -u pad XDG_RUNTIME_DIR=/run/user/1000 \
 # 只看当前启动中非 UFS 转储的错误
 journalctl -b -p err --no-pager -o short-monotonic \
   | grep -vE 'UFS_UFS_DBG_RD|UFS_DBG_RD|TSTBUS_|UFS_TEST_BUS|host_regs:|HCI Vendor|No record of|_CNT=|UFS Host state=|outstanding reqs|saved_err=|saved_uic_err=|Device power mode=|PM in progress=|Auto BKOPS=|Clk gate=|last_hibern8_exit|error handling flags=|hba->ufs_version=|quirks=|UFS dev info:|clk: (core_clk|ref_clk)|pa_err\[|dl_err\[|dev_reset\[|host_reset\[|total cnt='
+
+# 扩根与 UFS 首次报错的先后（boot 序号按本机情况调整）
+for b in -5 -4 -3 -2 -1 0; do
+  printf '== boot %s ==\n' "$b"
+  journalctl -k -b "$b" --no-pager -o short-monotonic 2>/dev/null \
+    | grep -E 'EXT4-fs.*resiz|ufshcd_check_errors' | head -20
+done
+
+# 扩根后的后台 inode table 清零是否还在进行
+ps -eo pid,comm | grep '[e]xt4lazyinit'
 ```
