@@ -35,12 +35,31 @@
 这类 PA/DL 错误属于 UFS 链路质量问题。当前风险是偶发的 I/O 抖动；如果
 `Host Resets`/`Data Link Layer errors` 持续增长，或出现 fatal error、SCSI abort、
 `EXT4-fs error`、`I/O error`、`remount read-only`，则升级为可用性和数据完整性风险。
-本轮不改 UFS 驱动，只保留观察：
+本轮启动日志清理没有修改 UFS 驱动；另有一个独立的实验提交，见下文。
+日常仍以观察以下统计和文件系统错误为主：
 
 ```sh
 cat /sys/kernel/debug/ufshcd/*/stats
 journalctl -k -b --no-pager | grep -E 'ufshcd_check_errors|EXT4-fs (error|warning)|I/O error|remount.*read-only|SCSI error'
 ```
+
+### UFS reset 顺序实验
+
+`liuqin-7.4-test` 上另有一个实验提交，把 `ufs_qcom_host_reset()` 从
+`ufs_qcom_power_up_sequence()` 移到 `ufs_qcom_device_reset()` 的开头：每次
+device reset 前先 reset host，避免 host 仍在发送 flow-control/dummy 符号时
+复位设备。依据是 Qualcomm 2023 年报告的 SM8350/SM8450/SM8550 重启测试中
+`UECPA 0x80000002` / `UECDL 0x80004000` 的 lane 0 PHY error。
+
+该改动尚未在实机验证，若验证无益可直接 revert。上游若要合入，需要改成独立的
+vops 回调，而不是在 `device_reset` 的语义里顺带 reset host。
+
+### 首次启动后的默认冷关机
+
+`liuqin-init` 在扩根和导入 persist 数据后先 `sync`，等待 5 秒再默认执行
+`poweroff`，不再自动 warm reboot；请在关机完成后重新开机。`--no-shutdown`
+（旧的 `--no-reboot` 仍兼容）停留在当前系统，`--reboot` 可显式测试 warm reboot。
+这是针对“扩根后 warm reboot 曾使下一次启动进入持续 UFS 错误”的规避措施。
 
 ### 音频与 SoundWire 早期探测
 

@@ -50,14 +50,18 @@ fastboot 命令。
 桌面后：
 
 ```sh
-sudo liuqin-init       # 扩根、从 persist 导入 MAC/蓝牙/喇叭校准/传感器数据并重启
+sudo liuqin-init       # 扩根、从 persist 导入 MAC/蓝牙/喇叭校准/传感器数据并关机
 ```
 
 `liuqin-init` 依次执行 `resize2fs`（把根扩到整个分区）、`liuqin-provision`
-（从 persist 读取 MAC、蓝牙地址、喇叭校准、传感器数据），随后自动重启；
-`--no-reboot` 执行扩根和导入并停留在当前系统。`liuqin-provision` 和手动
+（从 persist 读取 MAC、蓝牙地址、喇叭校准、传感器数据），随后 `sync`、等待
+5 秒并默认执行 `poweroff`。请关机完成后重新开机；传感器 registry 在下一次
+冷开机后由 SLPI 重新读取。之所以不用自动 warm reboot，是因为首次扩根后直接
+重启曾在实机上触发 UFS 链路错误，见 [`BOOT-LOG.zh-CN.md`](BOOT-LOG.zh-CN.md)。
+`--no-shutdown` 执行扩根和导入并停留在当前系统（旧的 `--no-reboot` 仍兼容）；
+`--reboot` 可显式选择 warm reboot，主要用于测试。`liuqin-provision` 和手动
 `resize2fs` 继续作为独立工具使用。喇叭校准文件就绪后 UCM/PipeWire 将外放设备
-暴露出来；传感器 registry 在重启后由 SLPI 重新读取。
+暴露出来。
 
 原厂 `persist` 带 ext4 journal 时，脚本按 journal 状态选择只读挂载并采用
 `ro,noload` 保护数据。需要彻底修复时手动回放：

@@ -6,9 +6,14 @@
 #   2. import the per-device data from the factory persist partition
 #      (WLAN/BT addresses, speaker calibration, sensor registry and
 #      calibration), and
-#   3. reboot so the sensor DSP and the audio path read the new files.
+#   3. power off after a short delay so the sensor DSP and the audio path read
+#      the new files on the next cold boot.
 #
-# sudo liuqin-init [--no-reboot]
+# The default is a cold power-off rather than a warm reboot: after the
+# one-time rootfs growth, a warm reboot has been observed to leave the UFS
+# link in a bad state on this port.  See docs/BOOT-LOG.zh-CN.md.
+#
+# sudo liuqin-init [--no-shutdown] [--reboot]
 set -eu
 
 die() { printf 'liuqin-init: %s\n' "$*" >&2; exit 1; }
@@ -16,17 +21,20 @@ say() { printf 'liuqin-init: %s\n' "$*"; }
 
 usage() {
 	cat >&2 <<'EOF'
-usage: liuqin-init [--no-reboot]
-  Grow the LIUQIN_ROOT filesystem, import per-device data from persist and
-  reboot (pass --no-reboot to stop after provisioning).
+usage: liuqin-init [--no-shutdown] [--reboot]
+  Grow the LIUQIN_ROOT filesystem, import per-device data from persist, then
+  wait five seconds and power off.  Use --no-shutdown to stop after
+  provisioning (the old --no-reboot spelling is still accepted), or --reboot
+  to request a warm reboot for testing instead of the default power-off.
 EOF
 }
 
-reboot=1
+shutdown=poweroff
 while [ $# -gt 0 ]; do
 	case $1 in
-	--no-reboot) reboot=0 ;;
-	--reboot) reboot=1 ;;
+	--no-reboot|--no-shutdown) shutdown=none ;;
+	--reboot) shutdown=reboot ;;
+	--poweroff) shutdown=poweroff ;;
 	-h|--help) usage; exit 0 ;;
 	*) usage; die "unknown argument: $1" ;;
 	esac
@@ -53,7 +61,7 @@ say "growing $root_dev to the end of its partition"
 resize2fs "$root_dev" || die "resize2fs failed on $root_dev"
 
 say 'importing per-device data from persist'
-/usr/local/sbin/liuqin-provision || die 'liuqin-provision failed; not rebooting'
+/usr/local/sbin/liuqin-provision || die 'liuqin-provision failed; not shutting down'
 
 for ch in TL TR BL BR; do
 	[ -f "/usr/lib/firmware/cirrus/cs35l41-liuqin-$ch-calr.bin" ] ||
@@ -61,14 +69,18 @@ for ch in TL TR BL BR; do
 done
 say 'speaker calibration present for TL/TR/BL/BR'
 
-if [ "$reboot" = 1 ]; then
-	say 'rebooting to apply the imported sensor registry and speaker calibration'
+if [ "$shutdown" = none ]; then
+	say 'done; power off and start again before expecting the sensor stack and audio path to use the new data'
+else
+	say "preparing to $shutdown in 5 seconds to reload the sensor registry and speaker calibration"
+	sync
+	sleep 5
 	sync
 	if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
-		systemctl reboot || die 'reboot failed'
-	else
+		systemctl "$shutdown" || die "$shutdown failed"
+	elif [ "$shutdown" = reboot ]; then
 		reboot || die 'reboot failed'
+	else
+		poweroff || die 'poweroff failed'
 	fi
-else
-	say 'done; reboot before expecting the sensor stack and audio path to use the new data'
 fi
