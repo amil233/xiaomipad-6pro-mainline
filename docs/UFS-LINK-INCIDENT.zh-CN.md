@@ -2,7 +2,9 @@
 
 **发生日期**：2026-12-23  
 **内核**：`7.4.0-liuqin-g2c43924a97f6`（`liuqin-7.4-test`，v7.4 + 35 个设备补丁）  
-**状态**：已定位到恢复路径，未修复；完整断电后冷启动可恢复
+**状态**：已在 `liuqin-7.4-test` 实现恢复路径修复（待 GitHub Actions 编译与
+实机验证）；首个 DL TCx replay 的触发原因仍待单独调查。完整断电后冷启动
+当前仍是未验证内核的恢复手段。
 
 ## 概要
 
@@ -73,8 +75,14 @@ UFS/PHY 上电，坏状态会延续，冷启动重新上电才能清除。
   链路余量不足时出现；现有数据不能区分这是 PHY/器件的物理余量，还是主线
   驱动时序。
 - **致命点**：错误恢复执行 host reset 时，QMP PHY 一直无法重新锁定。
-  `phy_calibrate()` 读取 `PCS_READY` 超时（10 ms），重试后依然失败。驱动
-  最终放弃恢复并把 HBA 置为 `error`，导致所有上层 I/O 卡在错误状态。
+  `phy_calibrate()` 依赖一次真正的 PHY 下电再上电，并读取 `PCS_READY`
+  超时（10 ms）。`ufs-qcom.c` 却用 Generic PHY 内部 `phy->power_count`
+  判断是否调用一次 `phy_power_off()`；当重复的 `phy_power_on()` 让引用计数
+  大于零时，这次 `phy_power_off()` 不会触发 QMP PHY 真正下电，校准就在已
+  上电的 PHY 上执行并必然超时。重试时状态不变，6 次 Host Reset 全部失败，
+  驱动最终放弃恢复并把 HBA 置为 `error`，导致所有上层 I/O 卡在错误状态。
+  同一恢复路径还有 API 顺序问题：`phy_init()` 在首次 `phy_power_on()` 之后
+  才调用。
 - **为什么热重启无效**：`sudo reboot` 在这次没有重新给 UFS/PHY 上电，PHY 的
   失败状态在重启后仍在，因此故障复现；完整断电才会重新上电并校准。
 - **分支排除**：`liuqin-7.4-test` 相对 v7.4 在 `drivers/ufs`、QMP UFS PHY
@@ -87,15 +95,34 @@ UFS/PHY 上电，坏状态会延续，冷启动重新上电才能清除。
   还需要旧内核对照。
 - **排除项**：`resize2fs`/`ext4lazyinit` 不是原因（启动后 16.7 s 就有链路
   错误，且冷启动恢复）；`sector 32677480` 不是坏扇区；空闲 Hibern8 也不是
-  唯一触发（关闭低功耗后仍在活跃 I/O 中出错）。此前强制断电造成的 ext4
-  目录校验损坏是故障后的独立风险，需要在离线状态下修复。
+  唯一触发（关闭低功耗后仍在活跃 I/O 中出错）。
 
-## 处置
+## 修复
 
-- 当前已通过完整断电、冷启动恢复。**在恢复路径修复前，出现 UFS 错误后不要
-  使用 `sudo reboot` 作为恢复手段；应正常 `poweroff` 后冷启动。**
-- 先备份重要数据，检查是否有 `EXT4-fs error`/目录 checksum 损坏；不要在根
-  仍挂载时运行 `e2fsck`，也不要通过反复强制断电排查 UFS。
-- 下一步若继续定位，先在备份后可用的环境下用回退 7.3 内核做同等负载对照，
-  确认首个 DL 错误是否属于 7.4 的回归；恢复逻辑的候选修正是 PHY 校准失败时
-  对 UFS/PHY 做一次完整下电再上电，而不是只反复 host reset。该修改尚未实现。
+恢复路径的两个缺陷已提交到 `liuqin-7.4-test`（基于 v7.4 + 有序设备补丁）：
+
+- `8e9ccb194afc` scsi: ufs: qcom: call phy_init() before phy_power_on()
+- `e2cc4662d4a7` scsi: ufs: qcom: keep separate track of PHY power state
+
+第一个提交把 `phy_init()` 移入 `ufs_qcom_init()`，在任何 `phy_power_on()`
+之前调用，并去掉恢复失败时 `phy_exit()` 的错误回滚。第二个提交在
+`ufs_qcom_host` 中维护 `phy_powered_on`，用幂等的上电/下电辅助函数统一
+`ufs_qcom_setup_clocks()`、`ufs_qcom_power_up_sequence()` 和
+`ufs_qcom_exit()` 里的 PHY 调用，使每次恢复的 `phy_calibrate()` 之前都确实
+执行 QMP PHY 的下电和上电，不再依赖 Generic PHY 的 `phy->power_count`。
+
+本修复只针对恢复路径，不解释也不修改首个 DL TCx replay 的触发；若链路错误
+再次出现，应能自动恢复。上游对同一问题已有 2026 年 3 月的
+[讨论与补丁系列](https://lore.kernel.org/linux-phy/20260327112858.r5lpqygtvsane2vf@skbuf/)，
+本地修复是其中的小范围实现，等主线合并后再对齐或替换。
+
+验证状态：本地只做了 `checkpatch --strict` 静态检查（通过），尚未在本地编译
+或实机验证。用户推送分支后需由
+`liuqin-kernel.yml` 构建并用新 `boot.7z` 实机验证：
+
+- 启动和 `dmesg` 不应出现 `phy initialization timed-out`、
+  `Failed to calibrate PHY`、`Enabling the controller failed`、
+  `phy_power_on was called before phy_init`。
+- 在读写负载下循环执行 `sg_reset -H /dev/sda`，并在复现事故时的低功耗测试
+  参数下重复 Host Reset，确认每次都能恢复 I/O、HBA 不进入 `error`。
+- 做休眠/唤醒和冷/热重启回归，并记录 UFS debugfs `stats`。
