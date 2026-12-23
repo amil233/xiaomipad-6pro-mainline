@@ -11,7 +11,7 @@
 #
 # The default is a cold power-off rather than a warm reboot: after the
 # one-time rootfs growth, a warm reboot has been observed to leave the UFS
-# link in a bad state on this port.  See docs/BOOT-LOG.zh-CN.md.
+# link in a bad state on this port.  See docs/UFS-LINK-INCIDENT.zh-CN.md.
 #
 # sudo liuqin-init [--no-shutdown] [--reboot]
 set -eu
