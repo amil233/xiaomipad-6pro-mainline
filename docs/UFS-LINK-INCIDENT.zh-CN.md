@@ -2,9 +2,8 @@
 
 **发生日期**：2026-12-23  
 **内核**：`7.4.0-liuqin-g2c43924a97f6`（`liuqin-7.4-test`，v7.4 + 35 个设备补丁）  
-**状态**：已在 `liuqin-7.4-test` 实现恢复路径修复（待 GitHub Actions 编译与
-实机验证）；首个 DL TCx replay 的触发原因仍待单独调查。完整断电后冷启动
-当前仍是未验证内核的恢复手段。
+**状态**：恢复路径已在实机验证修复（`kernel-liuqin-7.4.0-liuqin.ge2cc4662d4a7`）；
+首个 DL TCx replay 的触发原因仍未定位，需单独调查。
 
 ## 概要
 
@@ -116,13 +115,48 @@ UFS/PHY 上电，坏状态会延续，冷启动重新上电才能清除。
 [讨论与补丁系列](https://lore.kernel.org/linux-phy/20260327112858.r5lpqygtvsane2vf@skbuf/)，
 本地修复是其中的小范围实现，等主线合并后再对齐或替换。
 
-验证状态：本地只做了 `checkpatch --strict` 静态检查（通过），尚未在本地编译
-或实机验证。用户推送分支后需由
-`liuqin-kernel.yml` 构建并用新 `boot.7z` 实机验证：
+实机验证（`kernel-liuqin-7.4.0-liuqin.ge2cc4662d4a7`）：启动后 31.4 s 和
+38.8 s 各自然出现一次 `saved_err 0x4 saved_uic_err 0x4`，且 `force_reset=0`。
+两次都由 `ufshcd_err_handler` 进入一次恢复，约 0.3 s 后结束于
+`HBA state operational`；日志没有 `phy initialization timed-out`、
+`Failed to calibrate PHY`、`Enabling the controller failed`、
+`Host init failed`、`HBA state error` 或 `phy_power_on was called before
+phy_init`。随后 UFS debugfs `stats` 的 Host Resets 增加，`saved_err` 和
+`saved_uic_err` 归零。因此事故中“链路错误后恢复失败并导致 HBA 进入 error”
+的致命问题已确认修复。DL 错误本身仍会出现，见下节。
 
-- 启动和 `dmesg` 不应出现 `phy initialization timed-out`、
-  `Failed to calibrate PHY`、`Enabling the controller failed`、
-  `phy_power_on was called before phy_init`。
-- 在读写负载下循环执行 `sg_reset -H /dev/sda`，并在复现事故时的低功耗测试
-  参数下重复 Host Reset，确认每次都能恢复 I/O、HBA 不进入 `error`。
-- 做休眠/唤醒和冷/热重启回归，并记录 UFS debugfs `stats`。
+## DL TCx replay 触发原因调查
+
+恢复路径已修复不等于首个链路错误已解决。当前数据表明 DL TCx replay 在启动后
+数十秒即可自然出现，且此前关闭 auto-hibern8/clkgate 后仍会发生；下一步按以下
+顺序缩小范围：
+
+1. **记录事件现场**：保留完整 `dmesg`（不要只 grep `ufshcd_check_errors`），
+   读取 `dl_err[...]` 的原始 UECDL 值、`pa_err` 计数、Host state、当前时钟/
+   档位和在途请求数，并对比 UFS debugfs `stats` 中 PA/DL 计数的变化。确认
+   错误是否伴随 PA/lane error、LINERESET、hibern8 进出、档位变化或设备
+   reset。主线只在 Samsung 器件上启用
+   `UFS_DEVICE_QUIRK_RECOVERY_FROM_DL_NAC_ERRORS`，该 quirk 把 NAC/TCx
+   replay 映射为 `saved_uic_err`（0x2/0x4）并触发恢复，但不解决触发原因。
+2. **相关性实验**（一次只改一个变量，带备份）：默认参数下记录错误发生前的
+   操作（启动服务、首次大 I/O、打开应用、休眠/唤醒、温/热重启）；分别对比
+   `clkscale_enable=0`、不同 PM 级别、空闲与负载。再用旧回退内核在同等负载下
+   长时间对照，判断是否是 7.4 或 liuqin 设备增量带来的时序差异。
+3. **物理链路与器件**：Qualcomm 对 PA/DL 非零计数的说明是 AP 与 UFS 器件间
+   信号质量不足，需要硬件、软件和 UFS 器件厂商共同定位；其下游驱动还会打印
+   `pa_lane_*_err_cnt`、`dl_tcx_replay_timer_expired_err_cnt` 等细分计数，
+   主线当前主要提供汇总 `stats` 和事件历史中的寄存器值。需核对 Samsung
+   器件 rev/firmware、板级供电与走线，并与 vendor/stock 内核的 PHY 配置和
+   日志对照。
+4. **主线相关讨论**：
+   - 2015 年 Yaniv Gardi 的 [DL NAC 恢复补丁](https://lkml.iu.edu/hypermail/linux/kernel/1509.1/03362.html)
+     引入了 Samsung 器件的 DL NAC 恢复和 `saved_uic_err` 处理方式。
+   - 2023 年 Qualcomm 在 PISI/reboot 测试中报告 SM8350/SM8450/SM8550 的
+     UECPA/UECDL，[提出在 device reset 前先做 host reset](https://lkml.iu.edu/2311.3/03266.html)；
+     该方案因 `device_reset` 回调语义问题未合入主线，本分支也曾试验后回退。
+   - 2026 年 Can Guo 的 TX EQTR 健壮性补丁改善了训练路径，但主线只在
+     `host->hw_ver.major >= 0x7` 时启用 `UFSHCD_CAP_TX_EQUALIZATION`，
+     SM8475 不满足该条件，相关修复不直接适用。
+   - 现有主线讨论没有给出 SM8475 + 该 Samsung 器件 DL TCx replay 的确定
+     触发原因；当前优先级是先积累触发相关性数据，再决定是否改 PHY 表或
+     调整链路时序。
