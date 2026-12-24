@@ -1,9 +1,10 @@
 # xiaomipad-6pro-mainline（liuqin-installer-fedora）
 
-Xiaomi Pad 6 Pro（liuqin，128G）上的 Fedora 45 KDE 单系统。日常内核来自
-`linux-liuqin` 仓库的 `liuqin-7.4-test`（Linux 7.4 + 有序 liuqin 设备补丁），
-从 `boot_a` 启动；实机已验证内核 `kernel-liuqin-7.4.0-liuqin.g5ebffcabb380`
-点亮并正常使用。
+Xiaomi Pad 6 Pro（liuqin，128G）上的 Fedora 45 KDE 单系统。内核回到
+`kernel-ark` 仓库的 `liuqin-fedora`（Fedora `fedora-7.3` / `kernel-7.3.11-0`
++ 设备提交）；当前实机仍运行 7.4 测试内核
+`kernel-liuqin-7.4.0-liuqin.ge2cc4662d4a7`，7.3 回退产物待构建验证。设备从
+`boot_a` 启动。
 
 设备保持原厂分区布局：`boot_a` 装 boot.img；`userdata` 承载根和 `/home`
 （ext4，卷标 `LIUQIN_ROOT`，根在 `native-root/` 下）。
@@ -11,12 +12,12 @@ Xiaomi Pad 6 Pro（liuqin，128G）上的 Fedora 45 KDE 单系统。日常内核
 ## 产物
 
 ```text
-linux-liuqin/liuqin-7.4-test ──CI──> 内核产物
+ kernel-ark/liuqin-fedora ──CI──> 内核产物（Image、dtb、模块树）
                                         │
                                         ▼
 本仓库 fedora-rootfs 工作流
   1. 下载 Fedora Live ISO，核对官方校验，解出根
-  2. 将内核产物里的 kernel-liuqin RPM 装入树
+  2. 从模块树现场构建 kernel-liuqin RPM 并装入树
   3. 整理树并装配 boot.img
   4. 生成 ext4 根镜像 → boot.7z / rootfs.7z
                                         │
@@ -25,7 +26,7 @@ fastboot flash boot_a boot.img
 fastboot flash userdata rootfs.simg
 ```
 
-设备镜像使用 linux-liuqin 的内核产物。boot.img 固定构建时的内核版本号，启动时
+设备镜像使用 kernel-ark 的内核产物。boot.img 固定构建时的内核版本号，启动时
 与根里的 `/usr/share/liuqin/kernel.release` 比对；boot.img 与 rootfs 使用同一次
 构建产物。
 

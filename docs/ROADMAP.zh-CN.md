@@ -1,21 +1,22 @@
-# 工作优先级（2026-12-21）
+# 工作优先级（2026-12-24）
 
 当前状态见 [`STATUS.zh-CN.md`](STATUS.zh-CN.md)。
 
 ## 结论
 
 1. 设备保留一份已知可启动的 boot.img 和对应内核模块，作为快速回滚资源。
-2. 设备内核在 `linux/liuqin-7.4-test`（有序覆盖主线）；kernel-ark 作为参考和回退内核保留。
+2. 设备内核回到 `kernel-ark` 的 7.3 LTS 稳定线 `liuqin-fedora`；7.4 测试树暂停保留。
 3. 迁移顺序：音频调音 → 待机 → 视频 Iris 平台数据。
 
 ## 基线
 
 | 项 | 状态 |
 |---|---|
-| 内核 | linux `liuqin-7.4-test`：主线 `v7.4`（`87b69755`，2026-12-20）+ 有序设备补丁 |
-| 已验证内核 | `kernel-liuqin-7.4.0-liuqin.g5ebffcabb380` |
+| 内核 | kernel-ark `liuqin-fedora`：Fedora `fedora-7.3` / `kernel-7.3.11-0` + 设备提交 |
+| 实机当前内核 | `kernel-liuqin-7.4.0-liuqin.ge2cc4662d4a7`（7.4 测试线，待回退） |
+| 回退验证 | 7.3.11 CI 产物与实机验证待完成 |
 | 根 | Fedora 45 KDE 系统，`userdata` ext4，A 槽启动 |
-| 上游 | `linux/master` 跟随 `torvalds/linux`；板级草稿 `liuqin-sm8475`；设备分支 `liuqin-7.4-test` |
+| 上游 | `linux/master` 跟随 `torvalds/linux`；板级草稿 `liuqin-sm8475`；设备回退线 `kernel-ark/liuqin-fedora`，7.4 测试线 `linux/liuqin-7.4-test` 暂停 |
 | 工具 | `b4` 在 `~/.local/bin/b4`，流程见 `KERNEL-WORKFLOW.zh-CN.md` |
 
 ## 优先级
@@ -64,8 +65,8 @@
 
 ## 执行顺序
 
-1. 运行 `linux/liuqin-7.4-test` CI 和集成仓 `fedora-rootfs`，刷机验证主线内核 +
-   KDE 用户态；按 ABL 根 compatible 完成 boot 装配。
+1. 推送 `kernel-ark/liuqin-fedora`，运行 `liuqin.yml` CI；再运行集成仓
+   `fedora-rootfs`，生成并刷入 7.3.11 的 `boot.7z` / `rootfs.7z`，完成回退验证。
 2. 按 `UPSTREAM.zh-CN.md` 推进板级草稿和通用补丁；发送/推送由用户执行。
 3. 按音频调音（stereo）、待机 DTB + 日志、视频（7.4 iris）的顺序完成实机验证。
 4. 将每一步的实机验证结果更新到 `STATUS.zh-CN.md`。

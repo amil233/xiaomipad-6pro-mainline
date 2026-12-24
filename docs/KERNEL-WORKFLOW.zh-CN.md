@@ -93,8 +93,8 @@ b4 prep --cleanup b4/liuqin-<topic>   # 确认合入后归档分支
   cover letter 中如实披露。
 - `checkpatch --strict` 通过；编译验证在 CI 或上游 0-day 完成，结果写入 cover。
 - 上游已有等价提交时用 `git cherry-pick -x <sha>`；冲突按上游当前实现重写。
-- 设备日常内核在 `linux/liuqin-7.4-test`，有序补丁覆盖主线；kernel-ark 作为参考
-  和回退内核保留。
+- 当前设备日常内核在 `kernel-ark/liuqin-fedora`（7.3 LTS）；`linux/liuqin-7.4-test`
+  暂停，保留为 7.4 测试线。
 - 上游仓库为 `torvalds/linux`；`Github` remote 用于保存和展示测试分支及 CI。
 
 ## 6. 常见问题

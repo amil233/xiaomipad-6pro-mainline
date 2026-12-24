@@ -1,9 +1,11 @@
 # 产物怎么来
 
-内核在 `linux-liuqin` 的 `liuqin-7.4-test` 分支由 GitHub Actions 编译；整机镜像在
-`xiaomipad-6pro-mainline` 的 `fedora-rootfs` 工作流上装配。集成仓取 linux-liuqin
-最新成功构建的内核 artifact 和内核包；kernel-ark 作为参考和回退内核保留。
-当前实机验证内核为 `kernel-liuqin-7.4.0-liuqin.g5ebffcabb380`。
+内核在 `kernel-ark` 的 `liuqin-fedora` 分支（Fedora `fedora-7.3` 快照 + 设备
+提交，当前基线 `kernel-7.3.11-0`）由 GitHub Actions 编译；整机镜像在
+`xiaomipad-6pro-mainline` 的 `fedora-rootfs` 工作流上装配。集成仓取 kernel-ark
+最新成功构建的内核 artifact，再在 Fedora 容器中现场构建 `kernel-liuqin` RPM。
+当前实机仍运行 7.4 测试内核 `kernel-liuqin-7.4.0-liuqin.ge2cc4662d4a7`，
+7.3 回退产物待构建和验证。
 
 ## 1. 产物
 
@@ -13,23 +15,22 @@
 | `rootfs.7z` | `rootfs.simg`（Android sparse 格式的 ext4 根） |
 | `liuqin-files-<sha>` | `liuqin-device`、`liuqin-sensors` 两个 RPM、`SHA256SUMS`、`fedora-report.txt`、内核 `build-info.json`、清单和身份文件 |
 
-boot.img 内的内核版本与根里的 `kernel.release` 必须匹配；RPM 由 linux-liuqin
-CI 随内核一起构建，用于更新根里的模块和 release 标记。
+boot.img 内的内核版本与根里的 `kernel.release` 必须匹配；RPM 由集成仓根据
+kernel-ark 产物现场构建，用于更新根里的模块和 release 标记。
 
-## 2. 内核 CI（linux-liuqin）
+## 2. 内核 CI（kernel-ark/liuqin-fedora）
 
-推送 `linux/liuqin-7.4-test`（主线 RC + 有序设备补丁）触发
-`.github/workflows/liuqin-kernel.yml`，产物：
+推送 `kernel-ark` 的 `liuqin-fedora`（`fedora-7.3` 快照 + 设备提交）触发
+`.github/workflows/liuqin.yml`，产物 `liuqin-kernel-<commit>/`：
 
-- `boot.7z`：boot.img + kernel-liuqin RPM，用于 `fastboot boot` 临时验证；
-- `liuqin-kernel-<commit>/`：
-  - `kernel/`：Image、dtb、`.config`、`build-info.json`、`SHA256SUMS`；
-  - `kernel-modules/`：`modules.tar`、`kernel.release`、`modules.manifest`、
-    `kernel.commit`、`SHA256SUMS`；
-  - `kernel-rpm/`：`kernel-liuqin-*.aarch64.rpm`。
+- `kernel/`：Image、dtb、`.config`、vmlinux、System.map、`build-info.json`、
+  `SHA256SUMS`；
+- `kernel-modules/`：`modules.tar`、`modules.manifest`、`kernel.release`、
+  `kernel.commit`、`SHA256SUMS`。
 
-设备配置由 `liuqin/config/liuqin.config` + `liuqin/config/liuqin-fedora.config`
-（SELinux、模块化显示链、TEE/QSEECOM）合并到 arm64 defconfig 得到。
+kernel-ark 不产出 `kernel-rpm/`；设备配置在
+`redhat/configs/custom-overrides/generic/arm/aarch64/` 与
+`redhat/configs/liuqin-trim.*` 中维护，由集成仓根据产物现场打包。
 
 ## 3. 镜像 CI（`fedora-rootfs`）
 
@@ -40,9 +41,10 @@ CI 随内核一起构建，用于更新根里的模块和 release 标记。
 1. 从 `dl.fedoraproject.org` 下载 Fedora 45 KDE Plasma Desktop Edition 的 Live ISO，
    按官方校验值核对；
 2. 解出 `LiveOS/squashfs.img` 内的根文件系统，保留属主、ACL 和 SELinux 标签；
-3. 从 `linux-liuqin` 的 `liuqin-7.4-test` 分支取最新成功 run 的
-   `liuqin-kernel-<commit>` artifact，把 `kernel-rpm/` 里的 `kernel-liuqin` RPM
-   装入树；移除 Fedora 自带内核和 `/boot` 内容；
+3. 从 `kernel-ark` 的 `liuqin-fedora` 分支取最新成功 run 的
+   `liuqin-kernel-<commit>` artifact，在 Fedora 容器里用
+   `tools/build-liuqin-kernel-rpm.sh build` 从 `kernel-modules/` 现场构建
+   `kernel-liuqin` RPM 并装入树；移除 Fedora 自带内核和 `/boot` 内容；
 4. 整理树：写 `/etc/liuqin-native-root`、清 `machine-id`、SELinux 设
    permissive，生成 `native-root.hashes`；
 5. 编扬声器拓扑，用 kernel artifact 的 Image/dtb + ABL overlay + 新 initramfs
@@ -73,7 +75,7 @@ rootfs 保留原有内容；常规内核更新通过更新 boot.img 和内核 RP
 
 | 输入 | 来源 |
 |---|---|
-| 内核与内核包 | `linux-liuqin` / `liuqin-7.4-test` 的 CI |
+| 内核与内核包 | `kernel-ark` / `liuqin-fedora` 的 CI；RPM 由集成仓现场构建 |
 | Fedora Live ISO | `dl.fedoraproject.org`（KDE Edition）+ 官方 `CHECKSUM` |
 | 固件、WLAN tuple、ABL 分析 | `device/firmware-pool`、`device/wlan-tuple`、`device/abl-analysis` |
 | 音频拓扑源码 | `device/audio-topology/upstream` |
