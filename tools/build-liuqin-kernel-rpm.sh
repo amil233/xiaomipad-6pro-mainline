@@ -205,7 +205,8 @@ check_tree() {
 	# 之后才成立。内核配置断言只能说明配置对，这里确认模块真的进了树：
 	# 少一个，失败会推迟到刷机之后才出现。
 	for module in snd-soc-cs35l41-i2c socinfo qcom_q6v5_pas fastrpc zram \
-		panel-novatek-nt36532 ath11k_pci snd-soc-sc8280xp qcom-iris; do
+		panel-novatek-nt36532 ath11k_pci snd-soc-sc8280xp \
+		snd-soc-wcd938x qcom-iris; do
 		find "$tree/usr/lib/modules/$recorded" -name "$module.ko*" -print -quit |
 			grep -q . || die "the module tree lacks $module.ko"
 	done
