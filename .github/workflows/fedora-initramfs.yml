@@ -1,6 +1,6 @@
 name: Fedora initramfs
-# Rebuild the stage-1 initramfs alone against the latest linux-liuqin
-# liuqin-7.4-test build.
+# Rebuild the stage-1 initramfs alone against the latest kernel-ark
+# liuqin-fedora build.
 #
 # The full Fedora rootfs workflow also builds one, but that job assembles the
 # whole root and takes much longer.  This one is for checking initramfs/init,

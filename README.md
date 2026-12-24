@@ -12,7 +12,7 @@ Xiaomi Pad 6 Pro（liuqin，128G）上的 Fedora 45 KDE 单系统。内核回到
 ## 产物
 
 ```text
- kernel-ark/liuqin-fedora ──CI──> 内核产物（Image、dtb、模块树）
+kernel-ark/liuqin-fedora ──CI──> 内核产物（Image、dtb、模块树）
                                         │
                                         ▼
 本仓库 fedora-rootfs 工作流
