@@ -91,6 +91,7 @@ jobs:
           repo_url=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['repo'])" "$source")
           branch=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['branch'])" "$source")
           workflow=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['workflow'])" "$source")
+          dtb=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['dtb'])" "$source")
           repo=${repo_url#https://github.com/}; repo=${repo%.git}
           selection=$(gh run list -R "$repo" --workflow "$workflow" \
             --branch "$branch" --status success --limit 10 \
@@ -113,9 +114,10 @@ jobs:
           kernel_dir="project/ci/liuqin-kernel-$head_sha"
           test -f "$kernel_dir/kernel/build-info.json"
           test -f "$kernel_dir/kernel/arch/arm64/boot/Image"
+          test -f "$kernel_dir/kernel/arch/arm64/boot/dts/$dtb"
           test -f "$kernel_dir/kernel-modules/kernel.release"
-          test -n "$(ls "$kernel_dir"/kernel-rpm/kernel-liuqin-*.aarch64.rpm 2>/dev/null || true)" || {
-            echo "the kernel artifact has no kernel-liuqin RPM" >&2; exit 1; }
+          test -f "$kernel_dir/kernel-modules/modules.tar"
+          test -f "$kernel_dir/kernel-modules/modules.manifest"
           ls project/ci
 
       - name: Build the audio topology
@@ -124,19 +126,16 @@ jobs:
           AUDIOREACH_TOPOLOGY_DIR="$PWD/project/device/audio-topology/upstream" \
             sh project/tools/build-liuqin-audio-topology.sh
 
-      # 内核和内核包都来自 linux-liuqin 的 liuqin-7.4-test CI。这里只把
-      # 随内核产物一起构建的 kernel-liuqin RPM 装进树，不再自己打内核包。
-      - name: Install the kernel RPM from the linux branch artifact
+      # kernel-ark 的 CI 产物只有 Image、dtb 和模块树；kernel-liuqin RPM 由
+      # 集成仓用这份产物现场构建，再装进 Fedora 树。
+      - name: Build and install the kernel RPM from the kernel artifact
         run: |
           set -euo pipefail
-          kernel_dir=$(ls -d project/ci/liuqin-kernel-* | head -1)
-          rpm=$(ls "$kernel_dir"/kernel-rpm/kernel-liuqin-*.aarch64.rpm | head -1)
-          [ -f "$rpm" ] || { echo "the kernel artifact has no kernel-liuqin RPM" >&2; exit 1; }
-          mkdir -p project/out/fedora-rpm
-          install -m 0644 "$rpm" project/out/fedora-rpm/
+          kernel_dir=$(basename "$(ls -d project/ci/liuqin-kernel-* | head -1)")
           sh project/tools/fedora-container.sh \
-            'sh tools/build-liuqin-kernel-rpm.sh install &&
-             sh tools/build-liuqin-kernel-rpm.sh check'
+            "KERNEL_DIR=/work/ci/$kernel_dir \
+             sh tools/build-liuqin-kernel-rpm.sh build install &&
+             sh tools/build-liuqin-kernel-rpm.sh check"
 
       # 容器里是 root，project/out 会被它建成 root 拥有的目录。后面装
       # boot.img、跑报告都要以 runner 用户往这里写，所以立刻交还所有权。

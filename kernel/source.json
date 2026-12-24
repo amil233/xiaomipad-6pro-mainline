@@ -1,6 +1,6 @@
 {
-  "repo": "https://github.com/amil233/linux-liuqin.git",
-  "branch": "liuqin-7.4-test",
-  "workflow": "liuqin-kernel.yml",
+  "repo": "https://github.com/amil233/kernel-ark-fedora.git",
+  "branch": "liuqin-fedora",
+  "workflow": "liuqin.yml",
   "dtb": "qcom/sm8475-xiaomi-liuqin.dtb"
 }
