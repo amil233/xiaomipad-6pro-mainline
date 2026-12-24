@@ -27,6 +27,19 @@ Fedora `kernel-ark` 的 7.3 LTS 稳定线。
   不足以确认它们在 7.3 上不会引入其它行为变化，暂缓重放。
 - 集成仓已改为消费 kernel-ark 产物并在 Fedora 容器内现场构建 `kernel-liuqin`
   RPM。等待 `liuqin.yml` CI 产出和实机回退验证；验证前设备仍是 7.4 内核。
+- **一致性核对（2026-12-24）**：本地合并 7.3.11 Fedora aarch64 配置，模块数
+  1329（低于 1400 上限）；集成仓要求的 `snd-soc-cs35l41-i2c`、`socinfo`、
+  `qcom_q6v5_pas`、`fastrpc`、`zram`、`panel-novatek-nt36532`、`ath11k_pci`、
+  `snd-soc-sc8280xp`、`snd-soc-wcd938x`、`qcom-iris` 均存在且依赖满足。
+  修复了 7.3 板级 DTS bootargs 与集成仓 `native-bootargs.txt`/组装脚本的
+  不一致（`3b252fc854cd`），并给 `cpufreq-dt` blocklist 补上 ABL 运行时使用的
+  `qcom,cape`（`3797967e342a`）；kernel CI 增加对应模块/启动配置断言
+  （`59f956cb7766`），集成仓模块检查加入 `snd-soc-wcd938x`（`3ffa81d`）。
+- **待单独评估的既有问题**：`console=drm_log` 只有在
+  `CONFIG_DRM_CLIENT_DEFAULT_LOG=y` 或命令行 `drm_client_lib.active=log` 时
+  才会注册 DRM log console；当前 Fedora 默认 client 是 fbdev，7.3 和 7.4 都
+  一样。另有 `mtdoops.dump_oops=1` 而 `CONFIG_MTD` 被 trim 掉。两者不是本次
+  回退引入，未改动显示控制台策略。
 
 ## 已实机验证（7.4 测试线，暂停）
 
