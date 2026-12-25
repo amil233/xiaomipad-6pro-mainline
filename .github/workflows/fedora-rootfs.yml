@@ -1,6 +1,8 @@
 name: Fedora rootfs
 # 这条工作流只服务 Fedora 那条线。它和 Ubuntu 线的 rootfs.yml 是两份东西：
 # 取根的方式、包格式、桌面都不同，改一边不该碰另一边。
+# 内核从 kernel/source.json 的当前来源取；两条内核线的产物结构相同，后续
+# 装配使用下载后返回的同一个目录。
 on:
   # GitHub 只允许对「默认分支上存在的工作流」用 API 手动触发，这个文件只活在
   # Fedora 分支上，所以用 push 触发：改动下面这几个文件就会自动跑一次。
@@ -21,6 +23,7 @@ on:
       - 'tools/build-liuqin-fedora-rootfs.sh'
       - 'tools/build-liuqin-fedora-image.sh'
       - 'tools/build-liuqin-fedora-boot.sh'
+      - 'tools/fetch-liuqin-kernel.sh'
       - 'tools/verify-tree-runtime.py'
       - 'tools/verify-liuqin-rpms.sh'
       - 'tools/verify-unit-references.py'
@@ -87,37 +90,16 @@ jobs:
             echo "PAT_GET_KERNEL is empty: add it as a repository secret" >&2
             exit 1
           fi
-          source=project/kernel/source.json
-          repo_url=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['repo'])" "$source")
-          branch=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['branch'])" "$source")
-          workflow=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['workflow'])" "$source")
-          dtb=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['dtb'])" "$source")
-          repo=${repo_url#https://github.com/}; repo=${repo%.git}
-          selection=$(gh run list -R "$repo" --workflow "$workflow" \
-            --branch "$branch" --status success --limit 10 \
-            --json databaseId,headSha,event \
-            --jq '.[] | select(.event != "pull_request") | "\(.databaseId) \(.headSha)"')
-          run_id=; head_sha=
-          while read -r rid rsha; do
-            [ -n "${rid:-}" ] || continue
-            if gh api "repos/$repo/actions/runs/$rid/artifacts" \
-                 --jq '.artifacts[].name' 2>/dev/null |
-               grep -qxF "liuqin-kernel-$rsha"; then
-              run_id=$rid; head_sha=$rsha; break
-            fi
-          done <<< "$selection"
-          [ -n "$run_id" ] && [ -n "$head_sha" ] ||
-            { echo "no successful kernel run with the liuqin-kernel artifact on $branch" >&2; exit 1; }
-          mkdir -p "project/ci/liuqin-kernel-$head_sha"
-          gh run download "$run_id" -R "$repo" -n "liuqin-kernel-$head_sha" \
-            -D "project/ci/liuqin-kernel-$head_sha"
-          kernel_dir="project/ci/liuqin-kernel-$head_sha"
-          test -f "$kernel_dir/kernel/build-info.json"
-          test -f "$kernel_dir/kernel/arch/arm64/boot/Image"
-          test -f "$kernel_dir/kernel/arch/arm64/boot/dts/$dtb"
-          test -f "$kernel_dir/kernel-modules/kernel.release"
-          test -f "$kernel_dir/kernel-modules/modules.tar"
-          test -f "$kernel_dir/kernel-modules/modules.manifest"
+          artifact=$(sh project/tools/fetch-liuqin-kernel.sh)
+          echo "kernel_artifact=$artifact" >> "$GITHUB_ENV"
+          dtb=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['dtb'])" \
+            project/kernel/source.json)
+          test -f "project/$artifact/kernel/build-info.json"
+          test -f "project/$artifact/kernel/arch/arm64/boot/Image"
+          test -f "project/$artifact/kernel/arch/arm64/boot/dts/$dtb"
+          test -f "project/$artifact/kernel-modules/kernel.release"
+          test -f "project/$artifact/kernel-modules/modules.tar"
+          test -f "project/$artifact/kernel-modules/modules.manifest"
           ls project/ci
 
       - name: Build the audio topology
@@ -126,14 +108,13 @@ jobs:
           AUDIOREACH_TOPOLOGY_DIR="$PWD/project/device/audio-topology/upstream" \
             sh project/tools/build-liuqin-audio-topology.sh
 
-      # kernel-ark 的 CI 产物只有 Image、dtb 和模块树；kernel-liuqin RPM 由
-      # 集成仓用这份产物现场构建，再装进 Fedora 树。
+      # 两个来源的 CI 产物都提供 Image、dtb 和模块树；kernel-liuqin RPM 由
+      # 集成仓用本次选中的这份产物现场构建，再装进 Fedora 树。
       - name: Build and install the kernel RPM from the kernel artifact
         run: |
           set -euo pipefail
-          kernel_dir=$(basename "$(ls -d project/ci/liuqin-kernel-* | head -1)")
           sh project/tools/fedora-container.sh \
-            "KERNEL_DIR=/work/ci/$kernel_dir \
+            "KERNEL_DIR=/work/$kernel_artifact \
              sh tools/build-liuqin-kernel-rpm.sh build install &&
              sh tools/build-liuqin-kernel-rpm.sh check"
 
@@ -214,10 +195,9 @@ jobs:
       - name: Assemble boot.img
         run: |
           set -euo pipefail
-          kernel_dir=$(ls -d project/ci/liuqin-kernel-* | head -1)
-          cp "$kernel_dir/kernel/build-info.json" project/out/kernel-build-info.json
+          cp "project/$kernel_artifact/kernel/build-info.json" project/out/kernel-build-info.json
           sudo env \
-            KERNEL_OUT="$PWD/$kernel_dir/kernel" \
+            KERNEL_OUT="$PWD/project/$kernel_artifact/kernel" \
             OUT_DIR="$PWD/project/out/boot" \
             FIRMWARE_POOL="$PWD/project/device/firmware-pool" \
             WLAN_HSP2_TUPLE="$PWD/project/device/wlan-tuple" \

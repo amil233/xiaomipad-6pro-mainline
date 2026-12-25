@@ -1,12 +1,14 @@
 name: Kernel build
-# The Fedora line builds the kernel in amil233/kernel-ark-fedora on the
-# liuqin-fedora branch, with that repository's own workflow.  This repository
-# downloads the resulting kernel artifact and builds the kernel-liuqin RPM
-# from its module tree (see fedora-rootfs.yml).
+# The two kernel lines build in their own repositories, with their own
+# workflows.  This repository downloads the selected resulting kernel artifact
+# and builds the kernel-liuqin RPM from its module tree (see
+# fedora-rootfs.yml).
 #
 # Keep the workflow and the job name so the required status check still reports
-# on every push/PR; it now verifies that the source pointer has not drifted back
-# to the mainline tree instead of building anything from source.
+# on every push/PR.  It does not build a kernel.  It reports the source selected
+# in kernel/source.json so that switching between the Fedora stable and
+# mainline test lines is a configuration choice, not a hard-coded repository
+# assertion.
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -22,15 +24,15 @@ jobs:
         with:
           path: project
           persist-credentials: false
-      - name: Check the kernel source pointer
+      - name: Report the selected kernel source
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json
           lock = json.load(open('project/kernel/source.json'))
-          repo, branch = lock['repo'], lock['branch']
-          assert repo.endswith('/kernel-ark-fedora.git'), repo
-          assert branch == 'liuqin-fedora', branch
-          print('kernel source:', repo, branch)
-          print('built by kernel-ark-fedora CI; integration builds the kernel RPM from its artifact')
+          selected = lock['default']
+          source = lock['sources'][selected]
+          print('kernel source:', selected)
+          print('repository:   ', source['repo'], source['branch'])
+          print('built by the kernel repository CI; integration builds the RPM from its artifact')
           PY

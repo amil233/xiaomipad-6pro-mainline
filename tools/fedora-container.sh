@@ -5,7 +5,8 @@
 # （rpmbuild、dnf、rpm）。runner 是 arm64 的 Ubuntu，容器用官方 aarch64 镜像，
 # 是原生执行，不做模拟。
 #
-#   sh tools/fedora-container.sh 'sh tools/build-liuqin-kernel-rpm.sh build'
+#   sh tools/fedora-container.sh \
+#     'KERNEL_DIR=/work/ci/<来源>/liuqin-kernel-<commit> sh tools/build-liuqin-kernel-rpm.sh build'
 #
 # 项目目录挂到容器的 /work，工作目录就是 /work，所以容器里的相对路径和
 # 宿主机上一样。容器的架构必须和 runner 一致：镜像仓库里有 x86_64 的

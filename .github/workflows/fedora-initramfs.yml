@@ -1,6 +1,6 @@
 name: Fedora initramfs
-# Rebuild the stage-1 initramfs alone against the latest kernel-ark
-# liuqin-fedora build.
+# Rebuild the stage-1 initramfs alone against the kernel source currently
+# selected in kernel/source.json.
 #
 # The full Fedora rootfs workflow also builds one, but that job assembles the
 # whole root and takes much longer.  This one is for checking initramfs/init,
@@ -17,6 +17,7 @@ on:
       - 'device/charger-mode/**'
       - 'device/firmware-pool/**'
       - 'device/wlan-tuple/**'
+      - 'tools/fetch-liuqin-kernel.sh'
       - 'kernel/source.json'
       - '.github/workflows/fedora-initramfs.yml'
   workflow_dispatch:
@@ -50,36 +51,14 @@ jobs:
             echo "PAT_GET_KERNEL is empty: add it as a repository secret" >&2
             exit 1
           fi
-          source=project/kernel/source.json
-          repo_url=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['repo'])" "$source")
-          branch=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['branch'])" "$source")
-          workflow=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['workflow'])" "$source")
-          repo=${repo_url#https://github.com/}; repo=${repo%.git}
-          selection=$(gh run list -R "$repo" --workflow "$workflow" \
-            --branch "$branch" --status success --limit 10 \
-            --json databaseId,headSha,event \
-            --jq '.[] | select(.event != "pull_request") | "\(.databaseId) \(.headSha)"')
-          run_id=; head_sha=
-          while read -r rid rsha; do
-            [ -n "${rid:-}" ] || continue
-            if gh api "repos/$repo/actions/runs/$rid/artifacts" \
-                 --jq '.artifacts[].name' 2>/dev/null |
-               grep -qxF "liuqin-kernel-$rsha"; then
-              run_id=$rid; head_sha=$rsha; break
-            fi
-          done <<< "$selection"
-          [ -n "$run_id" ] && [ -n "$head_sha" ] ||
-            { echo "no successful kernel run with the liuqin-kernel artifact on $branch" >&2; exit 1; }
-          mkdir -p "project/ci/liuqin-kernel-$head_sha"
-          gh run download "$run_id" -R "$repo" -n "liuqin-kernel-$head_sha" \
-            -D "project/ci/liuqin-kernel-$head_sha"
-          test -f "project/ci/liuqin-kernel-$head_sha/kernel-modules/kernel.release"
+          artifact=$(sh project/tools/fetch-liuqin-kernel.sh)
+          echo "kernel_artifact=$artifact" >> "$GITHUB_ENV"
+          test -f "project/$artifact/kernel-modules/kernel.release"
           ls project/ci
       - name: Build the initramfs
         run: |
           set -euo pipefail
-          kernel_dir=$(ls -d project/ci/liuqin-kernel-* | head -1)
-          release=$(cat "$kernel_dir/kernel-modules/kernel.release")
+          release=$(cat "project/$kernel_artifact/kernel-modules/kernel.release")
           pool=$PWD/project/device/firmware-pool
           OUT_DIR="$PWD/project/out/initramfs" \
           EXPECTED_RELEASE="$release" \

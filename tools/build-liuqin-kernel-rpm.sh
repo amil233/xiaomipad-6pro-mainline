@@ -7,7 +7,8 @@
 # 跑，由 tools/fedora-container.sh 负责起容器：
 #
 #   sh tools/fedora-container.sh \
-#     'sh tools/build-liuqin-kernel-rpm.sh build install'
+#     'KERNEL_DIR=/work/ci/<来源>/liuqin-kernel-<commit> \
+#      sh tools/build-liuqin-kernel-rpm.sh build install'
 #
 # 三个动作互相独立，可以只跑其中一个：
 #
@@ -15,8 +16,8 @@
 #   install  把 RPM 装进树里，先清掉 Fedora 自带的内核（只要 RPM 和树）
 #   check    检查树里的内核模块、登记文件和 systemd（只要树）
 #
-# 可选环境变量：
-#   KERNEL_DIR   内核产物目录；默认取 ci/ 下最新的 liuqin-kernel-*
+# 环境变量：
+#   KERNEL_DIR   本次选中的内核产物目录（build 必填，由工作流传入或本地显式指定）
 #   OUT          RPM 输出目录；默认 out/fedora-rpm
 #   TREE         Fedora 根目录树；默认 tools/local/fedora-kde-mobile-45-arm64/rootfs
 set -eu
@@ -52,8 +53,8 @@ artifact_release() {
 	need python3 'the kernel artifact check needs it'
 	# shellcheck source=tools/lib/kernel-artifact.sh
 	. "$project_root/tools/lib/kernel-artifact.sh"
-	resolve_kernel_artifact "$project_root" "$project_root" "${KERNEL_DIR:-}" || die \
-		'no consistent kernel artifact (copy one from CI into ci/, or set KERNEL_DIR)'
+	resolve_kernel_artifact "${KERNEL_DIR:-}" || die \
+		'no consistent kernel artifact (set KERNEL_DIR to the selected artifact)'
 	release=$(cat "$MODULES_DIR/kernel.release")
 	case $release in
 	'' | *[!A-Za-z0-9._+-]*) die "unsafe kernel release: $release" ;;

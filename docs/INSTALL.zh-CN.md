@@ -88,6 +88,11 @@ fastboot reboot
 `userdata` 保持原样。救援 shell 可以重刷旧的 `boot.img`，或把 `rootfs.7z` 一起
 刷回。救援连接见 [`RESCUE.zh-CN.md`](RESCUE.zh-CN.md)。
 
+从 Fedora 稳定线换到主线测试线（或反向）也沿用这条路径：选择来源后取该次
+的 `boot.7z`，安装其中的 `kernel-liuqin` RPM 再刷 `boot.img`。两条线的产物
+结构相同，rootfs 不因内核来源不同而需要重刷。来源选择方式见
+[`BUILD.zh-CN.md`](BUILD.zh-CN.md)。
+
 ## 4. 更新用户态
 
 树里的固件、桌面或软件包变化时，重跑 `fedora-rootfs`，boot.img 和 rootfs

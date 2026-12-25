@@ -9,10 +9,18 @@ Xiaomi Pad 6 Pro（liuqin，128G）上的 Fedora 45 KDE 单系统。内核回到
 设备保持原厂分区布局：`boot_a` 装 boot.img；`userdata` 承载根和 `/home`
 （ext4，卷标 `LIUQIN_ROOT`，根在 `native-root/` 下）。
 
+## 内核来源
+
+来源和当前选择都在 `kernel/source.json`：默认是 Fedora 稳定线
+`kernel-ark/liuqin-fedora`，主线测试线 `linux-liuqin/liuqin-7.4-test` 也在
+目录里。两条线的内核 CI 产物结构相同，装配方式不变。切换来源只需把
+`default` 改成 `linux-liuqin`（或改回 `kernel-ark`）后推送，工作流会按选中的
+来源取产物；不需要复制工作流或改动 rootfs 脚本。
+
 ## 产物
 
 ```text
-kernel-ark/liuqin-fedora ──CI──> 内核产物（Image、dtb、模块树）
+当前来源的内核 CI ──> 内核产物（Image、dtb、模块树）
                                         │
                                         ▼
 本仓库 fedora-rootfs 工作流
@@ -26,7 +34,7 @@ fastboot flash boot_a boot.img
 fastboot flash userdata rootfs.simg
 ```
 
-设备镜像使用 kernel-ark 的内核产物。boot.img 固定构建时的内核版本号，启动时
+设备镜像使用当前来源的内核产物。boot.img 固定构建时的内核版本号，启动时
 与根里的 `/usr/share/liuqin/kernel.release` 比对；boot.img 与 rootfs 使用同一次
 构建产物。
 
